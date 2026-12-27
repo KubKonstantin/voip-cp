@@ -1,0 +1,13 @@
+# Build only. Run from the repository root with docker buildx bake -f docker-bake.ci.yml.
+version: "3.8"
+services:
+  voip-opensips-cp:
+    image: "${OCP_IMAGE:?Set OCP_IMAGE to the registry image and tag}"
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        BASE_IMAGE: "${BASE_IMAGE:?Set BASE_IMAGE to the approved Debian image with digest}"
+        APT_REPOSITORY: "${APT_REPOSITORY:-http://deb.debian.org/debian}"
+        APT_SECURITY_REPOSITORY: "${APT_SECURITY_REPOSITORY-http://deb.debian.org/debian-security}"
+        D3_TARBALL_URL: "${D3_TARBALL_URL:-https://registry.npmjs.org/d3/-/d3-7.9.0.tgz}"
