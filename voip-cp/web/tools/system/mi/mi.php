@@ -28,23 +28,30 @@ session_start();
 
 csrfguard_validate();
 
-if ($_GET['action']=="change_box" && !empty($_POST['box_val'])) {
-	$current_box=$_POST['box_val'];
-	$_SESSION['mi_current_box']=$current_box ;
+$action = $_GET['action'] ?? '';
+$current_box = $_SESSION['mi_current_box'] ?? '';
+if ($action === "change_box" && isset($_POST['box_val']) && is_string($_POST['box_val'])) {
+	$current_box = $_POST['box_val'];
 	unset($_SESSION['mi_command_list']);
-} else if (!empty($_SESSION['mi_current_box'])) {
-	$current_box=$_SESSION['mi_current_box'];
-} else {
-	$current_box="";
 }
 
 require("template/header.php");
 get_priv("mi");
+$_read_only = $_SESSION['read_only'] ?? true;
 
-if (empty($_SESSION['mi_command_list']))
-	get_command_list( $current_box );
+// The header renders the box selector and resolves the configured connector.
+if (($_SESSION['mi_current_box'] ?? '') !== $current_box)
+	unset($_SESSION['mi_command_list']);
+$_SESSION['mi_current_box'] = $current_box;
+$mi_warning = '';
+if ($current_box === '') {
+	$mi_warning = 'Select a configured MI connector in Admin / Boxes.';
+} elseif (empty($_SESSION['mi_command_list'])) {
+	$mi_warning = get_command_list($current_box);
+}
 
-if ($_GET['action']=="execute")
+if ($action === "execute" && !$_read_only && $current_box !== ''
+    && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST')
 {
 	$mi_func_exception = array (
 		"fs_subscribe" => array(1, "events"),
@@ -55,8 +62,8 @@ if ($_GET['action']=="execute")
 		"trace_start" => array(0, "filter")
 	);
 
-	$error=false;
-	$input=$_POST['mi_cmd'];
+	$errors = array();
+	$input = is_string($_POST['mi_cmd'] ?? null) ? trim($_POST['mi_cmd']) : '';
 	$input = preg_replace("/\s+/", " ", $input);
 	$input = preg_replace("/\s+=\s+/", "=", $input);
 
@@ -64,7 +71,7 @@ if ($_GET['action']=="execute")
 
 	$command = array_shift( $tokens );
 
-	if (!empty($command)) {
+	if ($command !== "") {
 
 		$has_name=FALSE;
 		$params = array();
@@ -80,7 +87,7 @@ if ($_GET['action']=="execute")
 					}
 					$has_name=TRUE;
 				}
-				$p = explode("=",$tokens[$i]);
+				$p = explode("=",$tokens[$i],2);
 				if ( array_key_exists( $command, $mi_func_exception) && $p[0]==$mi_func_exception[$command][1]) {
 					$ar = array( $p[1] );
 					$params[ $p[0] ] = array_merge( $ar, array_slice($tokens, $i+1) );
@@ -111,28 +118,22 @@ if ($_GET['action']=="execute")
 		if (empty($params))
 			$params = NULL;	
 
-		if (!empty($errors)) {
-			echo "<font color='red'>".mi_error_text($errors)."</font>";
-		} else {
-			$message=mi_command($command,$params,$current_box,$errors);
+		$message = NULL;
+		if (empty($errors))
+			$message = mi_command($command, $params, $current_box, $errors, true);
 
-			if (!empty($message)) {
-
-				$_SESSION['mi_time'][]=date("H:i:s");
-				$_SESSION['mi_command'][]=$input;
-				$_SESSION['mi_box'][]=$current_box ;
-
-				if (count($message) == 0){
-					$_SESSION['mi_response'][]="Successfully executed, no output generated";
-				} else {
-					$_SESSION['mi_response'][]=json_encode($message,JSON_PRETTY_PRINT);
-				}
-			}
-		}
+		// Record every attempt. A scalar or an empty result is not an error.
+		$response = mi_history_text($message, $errors);
+		$i = count($_SESSION['mi_command'] ?? array());
+		// Older PHP 8 failures could leave a command without its response.
+		$_SESSION['mi_time'][$i] = date("H:i:s");
+		$_SESSION['mi_command'][$i] = $input;
+		$_SESSION['mi_box'][$i] = $current_box;
+		$_SESSION['mi_response'][$i] = $response;
 	}
 }
 
-if ($_GET['action']=="clear_history")
+if ($action === "clear_history")
 {
 	unset($_SESSION['mi_time']);
 	unset($_SESSION['mi_command']);

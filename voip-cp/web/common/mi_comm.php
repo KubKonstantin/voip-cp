@@ -38,6 +38,15 @@ function mi_error_text($errors)
 	return 'Unknown error';
 }
 
+// callers may hand over $errors as "" or as an earlier error string, and
+// appending to a string with [] is a fatal error
+function mi_add_error(&$errors, $text)
+{
+	if (!is_array($errors))
+		$errors = array();
+	$errors[] = $text;
+}
+
 function write2json($command, $params_array, $json_url, &$errors){
 	global $config;
 
@@ -46,17 +55,34 @@ function write2json($command, $params_array, $json_url, &$errors){
 	if ( isset($params_array) && !empty($params_array)) 
 		$args['params'] = $params_array;
 	$data_string = json_encode($args);
+	if ($data_string === false) {
+		mi_add_error($errors, "Cannot encode MI request: ".json_last_error_msg());
+		return NULL;
+	}
 
-	$ch = curl_init();
-	// MI connector strings come from the DB (ocp_boxes_config.mi_conn) and may carry
-	// stray whitespace; newer libcurl (Debian trixie) rejects such URLs with
-	// CURLE_URL_MALFORMAT ("Malformed input to a URL function") instead of trimming.
+	// MI connector strings come from the database (boxes config) and may carry
+	// stray whitespace; newer libcurl rejects such URLs outright with
+	// CURLE_URL_MALFORMAT instead of trimming them
 	$json_url = trim($json_url);
+
+	if (!function_exists('curl_init')) {
+		mi_add_error($errors, "The PHP cURL extension is not available");
+		return NULL;
+	}
+	$ch = curl_init();
+	if ($ch === false) {
+		mi_add_error($errors, "Cannot initialize cURL");
+		return NULL;
+	}
 	curl_setopt($ch, CURLOPT_URL, $json_url);
 	curl_setopt($ch, CURLOPT_POSTFIELDS, $data_string);
 	curl_setopt($ch, CURLOPT_CUSTOMREQUEST, "POST");
 	curl_setopt($ch, CURLOPT_RETURNTRANSFER, TRUE);
 	curl_setopt($ch, CURLOPT_HEADER, FALSE);
+	// bound the call: a hanging MI endpoint (stalled OpenSIPS, black-holed
+	// TCP connection) would otherwise keep this PHP worker busy forever
+	curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 3);
+	curl_setopt($ch, CURLOPT_TIMEOUT, 10);
 	curl_setopt($ch, CURLOPT_HTTPHEADER, array(
 		'Content-Type: application/json',                                                                                
 		'Content-Length: ' . strlen($data_string))                                                                       
@@ -64,8 +90,8 @@ function write2json($command, $params_array, $json_url, &$errors){
 	$response = curl_exec($ch);
 
 	if($response === false){
-		$errors[] = curl_error($ch);
-		return false;
+		mi_add_error($errors, curl_error($ch));
+		return NULL;
 	}
 
 	$status = curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
@@ -73,15 +99,33 @@ function write2json($command, $params_array, $json_url, &$errors){
 	curl_close($ch);
 
 	if ($status>=300) {
-		$errors[] = "MI HTTP request failed with ".$status." reply";
+		mi_add_error($errors, "MI HTTP request failed with ".$status." reply");
 		return NULL;
 	}
 
-	//search for errors inside the reply
+	// A proxy can return an HTML page or an empty body with HTTP 200.
+	// Do not pass a failed decode to array_key_exists() on PHP 8.
 	$res = json_decode($response,true);
-	if ( array_key_exists( "error", $res) ) {
-		// error is reported
+	if (json_last_error() !== JSON_ERROR_NONE) {
+		mi_add_error($errors, "Invalid MI JSON (HTTP ".$status."): ".json_last_error_msg());
+		return NULL;
+	}
+	if (!is_array($res)) {
+		mi_add_error($errors, "Invalid MI response: expected a JSON-RPC object");
+		return NULL;
+	}
+	if (isset($res["error"])) {
+		if (!is_array($res["error"]) || !isset($res["error"]["message"])
+		    || !is_string($res["error"]["message"])) {
+			mi_add_error($errors, "Invalid MI JSON-RPC error object");
+			return NULL;
+		}
 		$errors = $res["error"];
+		return NULL;
+	}
+	// A present result with value null is a valid reply.
+	if (!array_key_exists("result", $res)) {
+		mi_add_error($errors, "Invalid MI response: missing JSON-RPC result or error");
 		return NULL;
 	}
 
@@ -92,7 +136,7 @@ function write2json($command, $params_array, $json_url, &$errors){
 function mi_command($command, $params_array, $mi_url, &$errors, $suppress_error=false)
 {
 	if (empty($mi_url)) {
-		$errors[] = "Failed to send MI command to an empty-string MI URL!";
+		mi_add_error($errors, "Failed to send MI command to an empty-string MI URL!");
 		return;
 	}
 
@@ -100,12 +144,12 @@ function mi_command($command, $params_array, $mi_url, &$errors, $suppress_error=
 	$a=explode(":",$mi_url);
 
 	if ($a[0]!="json") {
-		$errors[] = "Unknown/Unsupported type[".$a[0]."] for MI URL <".$mi_url.">";
+		mi_add_error($errors, "Unknown/Unsupported type[".$a[0]."] for MI URL <".$mi_url.">");
 		return;
 	}
 
-	if (strlen($a[1])==0){
-		$errors[] = "No URL found in JSON MI URL <".$mi_url.">";
+	if (!isset($a[1]) || strlen($a[1])==0){
+		mi_add_error($errors, "No URL found in JSON MI URL <".$mi_url.">");
 		return;
 	}
 

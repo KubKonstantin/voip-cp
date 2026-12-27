@@ -22,7 +22,10 @@
 
 ?>
 
-<form action="<?=$page_name?>?action=execute" method="post" name="form">
+<?php if ($mi_warning !== '') { ?>
+<pre role="alert" style="color:#a11919;white-space:pre-wrap"><?=mi_html($mi_warning)?></pre>
+<?php } ?>
+<form action="<?=mi_html($page_name)?>?action=execute" method="post" name="form">
 <?php csrfguard_generate(); ?>
 <table width="500" cellspacing="2" cellpadding="2" border="0">
  <tr>
@@ -33,7 +36,7 @@
   <td class="searchRecord"><input name="mi_cmd" type="text" class="dataInput" value="" size="65"></td>
  </tr>
 <?php
-if (!$_read_only)
+if (!$_read_only && $current_box !== '')
 {
 ?> 
  <tr>
@@ -60,7 +63,7 @@ if (!$_read_only)
  </tr>
  <?php
 
- $data_no=sizeof($_SESSION['mi_command']);
+ $data_no=sizeof($_SESSION['mi_command'] ?? array());
  if ($data_no==0) echo('<tr><td colspan="2" class="rowEven" align="center"><br>'.$no_result.'<br><br></td></tr>');
  else {
  	$n=$data_no-1;
@@ -72,9 +75,9 @@ if (!$_read_only)
         ?>
          <tr>
           <td colspan="2" class="<?=$row_style?>">
-           <i><?=$_SESSION['mi_time'][$i]?></i>&nbsp;&nbsp;|&nbsp;&nbsp;<b><?=$_SESSION['mi_command'][$i]?></b>&nbsp;&nbsp;|&nbsp;&nbsp;<?=$_SESSION['mi_box'][$i]?><br>
+           <i><?=mi_html($_SESSION['mi_time'][$i] ?? '')?></i>&nbsp;&nbsp;|&nbsp;&nbsp;<b><?=mi_html($_SESSION['mi_command'][$i] ?? '')?></b>&nbsp;&nbsp;|&nbsp;&nbsp;<?=mi_html($_SESSION['mi_box'][$i] ?? '')?><br>
 			<hr width="100%">
-           <pre><?=$_SESSION['mi_response'][$i]?></pre>
+           <pre><?=mi_html($_SESSION['mi_response'][$i] ?? 'No response recorded')?></pre>
           </td>
          </tr>
         <?php

@@ -21,52 +21,72 @@
 */
 
 
+function mi_html($value)
+{
+	return htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
+function mi_history_text($message, $errors)
+{
+	$failed = !empty($errors);
+	$json = json_encode($failed ? $errors : $message,
+		JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+	if ($json === false)
+		return "MI ERROR: Cannot display response: ".json_last_error_msg();
+
+	return $failed ? "MI ERROR: ".$json : $json;
+}
+
 function get_command_list($mi_url)
 {
-	$message = mi_command( "which", NULL, $mi_url, $errors);
-
-	$cmds = array();
-	for ($i=0;$i<count($message);$i++){
-		$cmds [] = $message[$i];
+	$errors = array();
+	$message = mi_command("which", NULL, $mi_url, $errors, true);
+	$_SESSION['mi_command_list'] = array();
+	if (!empty($errors))
+		return "which: ".mi_history_text(NULL, $errors);
+	if (!is_array($message) || empty($message))
+		return "which: No MI commands returned";
+	foreach ($message as $command) {
+		if (is_string($command) && $command !== '')
+			$_SESSION['mi_command_list'][] = $command;
 	}
-	$_SESSION['mi_command_list'] = $cmds;
-	return;
+	return empty($_SESSION['mi_command_list']) ? "which: Invalid command list" : "";
 }
 
 function print_command_list()
 {
-	$command = $_SESSION['mi_command_list'];
-	echo('<select name="comm_list" class="dataSelect" onChange="form.mi_cmd.value=form.comm_list.value">');
-	echo('<option value="">- select -</option>');
-	sort($command);
-	for ($i=0; $i<sizeof($command); $i++)
-	if ($command[$i]!="") echo('<option value="'.$command[$i].'">'.$command[$i].'</option>');
-	echo('</select>');
-	return;
-}
-
-function show_boxes($boxen,$current_box){
-
-	global $page_name ;
-
-	echo ('<form action="'.$page_name.'?action=change_box&box_val="'.$box_val.' method="post" name="boxen_select" style="margin:0px!important" >');
-	csrfguard_generate();
-	echo ('<input type="hidden" name="box_val" class="formInput" method="post" value="">');
-	echo ('<select name="box_list" class="boxSelect" onChange=boxen_select.box_val.value=boxen_select.box_list.value;boxen_select.submit() >');
-
-	if (empty($current_box)) $current_box=key($boxen);
-
-	foreach ( $boxen as $key => $val )
-	if (!empty($val)) {
-		echo '<option value="'.$key.'"' ;
-		if ($key==$current_box) echo ' selected';
-		echo '>'.$val.'</option>';
+	$commands = $_SESSION['mi_command_list'] ?? array();
+	sort($commands);
+	echo '<select name="comm_list" class="dataSelect" onchange="this.form.mi_cmd.value=this.value">';
+	echo '<option value="">- select -</option>';
+	foreach ($commands as $cmd) {
+		$name = mi_html($cmd);
+		echo '<option value="'.$name.'">'.$name.'</option>';
 	}
-
-	echo ('</select></form>');
-
-	return $current_box ;
-
+	echo '</select>';
 }
 
-?>
+function show_boxes($boxen, $current_box)
+{
+	global $page_name;
+
+	if (empty($boxen) || !is_array($boxen))
+		return '';
+	if ($current_box === '')
+		$current_box = key($boxen);
+	if (!array_key_exists($current_box, $boxen))
+		$current_box = '';
+
+	echo '<form action="'.mi_html($page_name).'?action=change_box" method="post" name="boxen_select" style="margin:0px!important">';
+	csrfguard_generate();
+	echo '<select name="box_val" class="boxSelect" onchange="this.form.submit()">';
+	if ($current_box === '')
+		echo '<option value="" selected disabled>- select -</option>';
+	foreach ($boxen as $key => $val) {
+		echo '<option value="'.mi_html($key).'"';
+		if ($key === $current_box) echo ' selected';
+		echo '>'.mi_html($val !== null && $val !== '' ? $val : $key).'</option>';
+	}
+	echo '</select></form>';
+	return $current_box;
+}
