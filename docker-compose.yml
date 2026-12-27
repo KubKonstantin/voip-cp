@@ -1,0 +1,26 @@
+version: '3.8'
+services:
+  voip-opensips-cp:
+    container_name: voip-opensips-cp
+    image: "${OCP_IMAGE:-voip-opensips-cp:9.3.6-v2-dual}"
+    restart: always
+    environment:
+      OCP_AUTH_MODE: "${OCP_AUTH_MODE:-casdoor}"
+      CASDOOR_ENDPOINT: "${CASDOOR_ENDPOINT:-}"
+      CASDOOR_CLIENT_ID: "${CASDOOR_CLIENT_ID:-}"
+      CASDOOR_CLIENT_SECRET: "${CASDOOR_CLIENT_SECRET:-}"
+      CASDOOR_ORGANIZATION: "${CASDOOR_ORGANIZATION:-}"
+      CASDOOR_APPLICATION: "${CASDOOR_APPLICATION:-}"
+      CASDOOR_REDIRECT_URI: "${CASDOOR_REDIRECT_URI:-}"
+      CASDOOR_SCOPE: "${CASDOOR_SCOPE:-}"
+      CASDOOR_USERNAME_CLAIM: "${CASDOOR_USERNAME_CLAIM:-preferred_username}"
+      MYSQL_DRIVER: "${MYSQL_DRIVER:-}"
+      MYSQL_HOST: "${MYSQL_HOST:?Set MYSQL_HOST}"
+      MYSQL_PORT: "${MYSQL_PORT:-3306}"
+      MYSQL_USER: "${MYSQL_USER:?Set MYSQL_USER}"
+      MYSQL_PASSWORD: "${MYSQL_PASSWORD:?Set MYSQL_PASSWORD}"
+      MYSQL_DATABASE: "${MYSQL_DATABASE:?Set MYSQL_DATABASE}"
+    volumes:
+      - "./cp-config/db.inc.php:/var/www/html/opensips-cp/config/db.inc.php"
+    ports:
+      - "80:80"

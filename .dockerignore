@@ -1,0 +1,10 @@
+# keep secrets and VCS metadata out of the build context
+.git
+.worktrees
+docs
+cp-config
+
+# Local secrets (never commit or copy into image)
+.env
+.env.*
+!.env.example

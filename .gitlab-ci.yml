@@ -1,0 +1,53 @@
+---
+# Optional GitLab pipeline. Configure these CI variables in your deployment:
+# BASE_IMAGE (approved digest), OCP_IMAGE (registry/repository:tag),
+# REGISTRY_HOST, REGISTRY_USERNAME, REGISTRY_PASSWORD, KANIKO_IMAGE, TRIVY_IMAGE.
+# Optional: APT_REPOSITORY, APT_SECURITY_REPOSITORY, NEXUS_APT_KEY_FILE,
+# D3_TARBALL_URL. Store credentials as protected/masked CI variables.
+stages:
+  - build
+  - scan
+
+.rules:
+  rules:
+    - if: "$CI_MERGE_REQUEST_IID"
+      when: on_success
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+      when: on_success
+
+docker:
+  stage: build
+  extends: .rules
+  image:
+    name: "$KANIKO_IMAGE"
+    entrypoint: [""]
+  script:
+    - mkdir -p /kaniko/.docker
+    - echo "{\"auths\":{\"$REGISTRY_HOST\":{\"username\":\"$REGISTRY_USERNAME\",\"password\":\"$REGISTRY_PASSWORD\"}}}" > /kaniko/.docker/config.json
+    - sh docker/check-base-image.sh
+    - if [ -n "${NEXUS_APT_KEY_FILE:-}" ]; then cp "$NEXUS_APT_KEY_FILE" docker/apt/nexus.gpg; fi
+    - /kaniko/executor --build-arg "BASE_IMAGE=${BASE_IMAGE}" --build-arg "APT_REPOSITORY=${APT_REPOSITORY:-http://deb.debian.org/debian}" --build-arg "APT_SECURITY_REPOSITORY=${APT_SECURITY_REPOSITORY-http://deb.debian.org/debian-security}" --build-arg "D3_TARBALL_URL=${D3_TARBALL_URL:-https://registry.npmjs.org/d3/-/d3-7.9.0.tgz}" --context "${CI_PROJECT_DIR}" --dockerfile "${CI_PROJECT_DIR}/Dockerfile" --destination "${OCP_IMAGE}"
+
+scan:
+  stage: scan
+  extends: .rules
+  image:
+    name: "$TRIVY_IMAGE"
+    entrypoint: [""]
+  needs:
+    - docker
+  variables:
+    GIT_STRATEGY: none
+    TRIVY_USERNAME: "$REGISTRY_USERNAME"
+    TRIVY_PASSWORD: "$REGISTRY_PASSWORD"
+    TRIVY_AUTH_URL: "$REGISTRY_HOST"
+    TRIVY_NO_PROGRESS: "true"
+    TRIVY_CACHE_DIR: "$CI_PROJECT_DIR/.trivycache"
+  script:
+    - trivy image --download-db-only
+    - trivy image --exit-code 0 "$OCP_IMAGE"
+    - trivy image --exit-code 0 --severity HIGH "$OCP_IMAGE"
+    - trivy image --exit-code 1 --severity CRITICAL "$OCP_IMAGE"
+  cache:
+    paths:
+      - .trivycache/

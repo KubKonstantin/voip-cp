@@ -1,0 +1,14 @@
+# git worktrees (superpowers isolated workspaces)
+.worktrees/
+
+# Local secrets (never commit or copy into image)
+.env
+.env.*
+!.env.example
+
+# Local keys and vendor inputs, build outputs and vulnerability scan reports.
+docker/apt/*.gpg
+docker/vendor/*.tgz
+packages.txt
+trivy-report.json
+.trivycache/

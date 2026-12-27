@@ -1,0 +1,12 @@
+.product-nav { padding: 12px 8px; border-bottom: 1px solid #60778c; font: 13px Arial, sans-serif; }
+.product-nav a { display: block; color: #e8f0f7; text-decoration: none; padding: 10px 12px; margin: 3px 0; border-radius: 4px; }
+.product-nav a:hover, .product-nav a:focus-visible { background: #516e88; }
+.product-nav a[aria-current="page"] { background: #1bbd9b; color: #15362f; font-weight: bold; }
+.product-page { margin: 0; background: #f5f7fa; color: #263d52; font: 15px/1.5 system-ui, sans-serif; }
+.product-page main { max-width: 760px; padding: 32px; }
+.product-page h1 { font-size: 30px; margin: 0 0 8px; }
+.product-page h2 { font-size: 17px; margin-top: 30px; }
+.integration-state { padding: 18px 20px; border: 1px solid #d5dee6; border-left: 4px solid #627e98; border-radius: 5px; background: #fff; margin-top: 24px; }
+.integration-state p { margin: 6px 0 0; }
+.planned { padding-left: 20px; }
+.planned li { padding: 4px 0; }

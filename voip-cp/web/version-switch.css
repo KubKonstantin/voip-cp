@@ -1,0 +1,9 @@
+/* Compact links in the existing CP header; no external resources. */
+.version-switch-cell { white-space: nowrap; }
+.version-switch { display: inline-flex; align-items: center; border: 1px solid #9aabba; border-radius: 4px; overflow: hidden; font: 12px Arial, sans-serif; vertical-align: middle; }
+.version-switch a, .version-switch span { display: inline-block; padding: 3px 8px; line-height: 15px; color: #fff; text-decoration: none; }
+.version-switch a { background: #374d66; }
+.version-switch a:hover, .version-switch a:focus-visible { background: #516e88; outline: 2px solid #fff; outline-offset: -2px; }
+.version-switch span { background: #dce8f1; color: #243b50; font-weight: bold; }
+.headerTable { padding: 0; height: 30px; }
+.headerTable > tbody > tr > td { padding: 0 4px; }
