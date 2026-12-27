@@ -5,6 +5,12 @@
 # where nginx serves 502 because fpm died silently).
 set -e
 
+# Validate database settings only when the container starts. Never print values.
+: "${MYSQL_HOST:?Set MYSQL_HOST at deployment}"
+: "${MYSQL_USER:?Set MYSQL_USER at deployment}"
+: "${MYSQL_PASSWORD:?Set MYSQL_PASSWORD at deployment}"
+: "${MYSQL_DATABASE:?Set MYSQL_DATABASE at deployment}"
+
 # Kaniko or runtime mounts may leave the system CA bundle missing.
 CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt
 if [ ! -s "$CA_BUNDLE" ] || ! runuser -u www-data -- test -r "$CA_BUNDLE"; then

@@ -10,22 +10,40 @@ Both editions use the same session and configured OpenSIPS database. New
 product adapters are not connected to any servers yet. No deployment-specific
 credentials, hosts or identity-provider identifiers are bundled.
 
-## Build and configure
+## Build
 
-1. Copy `.env.example` to `.env` and set your database and Casdoor configuration.
-   Keep the file private. The database and OpenSIPS privilege records must exist.
-2. On a suitable Docker host, resolve the approved Debian trixie-slim image once:
-   ```sh
-   export BASE_IMAGE="$(sh docker/resolve-base-image.sh)"
-   # Review and pin this exact digest for subsequent builds.
-   sh build-and-run.sh
-   ```
-   The build requires PHP >= 8.4.28 and nginx >= 1.26.3-3+deb13u12 (Debian
-   package thresholds). It fails if the repositories cannot supply them.
-3. Start the control panel with `docker compose up -d`. For a private registry
-   set `OCP_IMAGE` (same value in the build environment and Compose), and use
-   `PUSH_IMAGE=1` after authenticating to that registry if you need to publish.
-4. Sign in at `/cp/` and use the version switch in the header.
+GitLab CI builds the image with Kaniko. Set the build and registry variables
+listed in [.gitlab-ci.yml](.gitlab-ci.yml), including the approved `BASE_IMAGE`
+digest and the target `OCP_IMAGE`. Leave MySQL and Casdoor settings for deployment.
+The build works without an application `.env` file.
+
+For a local Docker build, resolve and review the base digest once.
+
+```sh
+export BASE_IMAGE="$(sh docker/resolve-base-image.sh)"
+sh build-and-run.sh
+```
+
+The build requires PHP >= 8.4.28 and nginx >= 1.26.3-3+deb13u12 (Debian
+package thresholds). Set `OCP_IMAGE` and `PUSH_IMAGE=1` to publish a local
+build after authenticating to your registry.
+
+## Deploy
+
+Use the deployment environment or create a private `.env` from `.env.example`
+on the deployment host. Set `OCP_IMAGE` to the image published by GitLab.
+The entrypoint checks `MYSQL_HOST`, `MYSQL_USER`, `MYSQL_PASSWORD` and
+`MYSQL_DATABASE` before starting PHP-FPM and nginx. The database and OpenSIPS
+privilege records must already exist. For Casdoor, supply the application
+settings in [the SSO guide](docs/CASDOOR-MIGRATION.ru.md).
+
+```sh
+docker compose --env-file .env pull voip-opensips-cp
+docker compose --env-file .env up -d --force-recreate voip-opensips-cp
+```
+
+Skip the pull step for a local image. If the deployment job exports variables
+directly, omit `--env-file .env`. Sign in at `/cp/` and use the header switch.
 
 For production, configure HTTPS at the reverse proxy; route both URL prefixes
 to the same origin. Register the exact legacy callback at your Casdoor provider.

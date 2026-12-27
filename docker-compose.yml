@@ -15,11 +15,11 @@ services:
       CASDOOR_SCOPE: "${CASDOOR_SCOPE:-}"
       CASDOOR_USERNAME_CLAIM: "${CASDOOR_USERNAME_CLAIM:-preferred_username}"
       MYSQL_DRIVER: "${MYSQL_DRIVER:-}"
-      MYSQL_HOST: "${MYSQL_HOST:?Set MYSQL_HOST}"
+      MYSQL_HOST: "${MYSQL_HOST:-}"
       MYSQL_PORT: "${MYSQL_PORT:-3306}"
-      MYSQL_USER: "${MYSQL_USER:?Set MYSQL_USER}"
-      MYSQL_PASSWORD: "${MYSQL_PASSWORD:?Set MYSQL_PASSWORD}"
-      MYSQL_DATABASE: "${MYSQL_DATABASE:?Set MYSQL_DATABASE}"
+      MYSQL_USER: "${MYSQL_USER:-}"
+      MYSQL_PASSWORD: "${MYSQL_PASSWORD:-}"
+      MYSQL_DATABASE: "${MYSQL_DATABASE:-}"
     volumes:
       - "./cp-config/db.inc.php:/var/www/html/opensips-cp/config/db.inc.php"
     ports:
