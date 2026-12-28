@@ -47,7 +47,7 @@ COPY docker/nginx/ocp.conf /etc/nginx/sites-available/ocp.conf
 COPY docker/php/ocp-fpm.conf /etc/php/8.4/fpm/pool.d/ocp.conf
 COPY docker/php/99-hardening.ini /etc/php/8.4/fpm/conf.d/99-hardening.ini
 COPY docker/php/99-hardening.ini /etc/php/8.4/cli/conf.d/99-hardening.ini
-COPY docker/entrypoint.sh /entrypoint.sh
+COPY --chmod=0755 docker/entrypoint.sh /entrypoint.sh
 COPY opensips-cp/ /var/www/html/opensips-cp/
 COPY voip-cp/ /var/www/voip-cp/
 COPY docker/vendor/ /tmp/ocp-vendor/
