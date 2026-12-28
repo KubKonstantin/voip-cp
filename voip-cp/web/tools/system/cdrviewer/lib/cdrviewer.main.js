@@ -55,6 +55,8 @@ function validate_cdr_export() {
 
 
 function select_dot(){
+	// CP Next uses a single tool frame without the legacy menu frame.
+	if (!parent.main_menu) return;
 
 	// rows - how many modules ?
 	var rows = parent.main_menu.document.getElementById("tbl_menu").rows.length ;
