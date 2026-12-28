@@ -81,8 +81,10 @@ function write2json($command, $params_array, $json_url, &$errors){
 	curl_setopt($ch, CURLOPT_HEADER, FALSE);
 	// bound the call: a hanging MI endpoint (stalled OpenSIPS, black-holed
 	// TCP connection) would otherwise keep this PHP worker busy forever
-	curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 3);
-	curl_setopt($ch, CURLOPT_TIMEOUT, 10);
+	// Limit only the read-only status requests made by dashboard widgets.
+    $dashboard = defined('OCP_DASHBOARD_RENDER') || defined('OCP_DASHBOARD_REFRESH');
+    curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, $dashboard ? 1 : 3);
+    curl_setopt($ch, CURLOPT_TIMEOUT, $dashboard ? 2 : 10);
 	curl_setopt($ch, CURLOPT_HTTPHEADER, array(
 		'Content-Type: application/json',                                                                                
 		'Content-Length: ' . strlen($data_string))                                                                       
@@ -153,7 +155,22 @@ function mi_command($command, $params_array, $mi_url, &$errors, $suppress_error=
 		return;
 	}
 
+    $started = hrtime(true);
 	$output = write2json( trim($command), $params_array, substr($mi_url,5)/*URL*/, $errors);
+
+    if (defined('OCP_DASHBOARD_RENDER') || defined('OCP_DASHBOARD_REFRESH')) {
+        $ms = (hrtime(true) - $started) / 1e6;
+        if ($ms >= 500 || !empty($errors)) {
+            $method = preg_replace('/[^a-zA-Z0-9_.-]/', '', substr($command, 0, 64));
+            error_log(sprintf('Dashboard MI method=%s ms=%.0f code=%s', $method, $ms,
+                isset($errors['code']) ? (int)$errors['code'] : (empty($errors) ? 'ok' : 'error')));
+        }
+        // Do not prepend MI error markup to a status line or JSON response.
+        if (defined('OCP_DASHBOARD_REFRESH') && !empty($errors)) {
+            http_response_code(502);
+            return $output;
+        }
+    }
 
 	/* print here only the errors from MI level (bad param, no cmd, etc), but not errors from cmd level */
 	if (!$suppress_error && isset($errors["code"]) && $errors["code"]<0) {
