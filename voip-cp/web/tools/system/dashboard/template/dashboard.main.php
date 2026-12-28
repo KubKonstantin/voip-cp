@@ -31,12 +31,13 @@
 <body>
 
 <?php
- if (is_null($panel_id)) {
-     ?> 
-     <h1> DASHBOARD 0.1</h1>
-     <?php 
- } else { ?>
- 
+if (!isset($panel_id) || !isset($_SESSION['config']['panels'][$panel_id])) {
+    echo '<p role="status">Panel unavailable. <a href="dashboard.php">Open Dashboard</a></p>';
+    return;
+}
+$panel_id = (int)$panel_id;
+$panelWidgets = $_SESSION['config']['panels'][$panel_id]['widgets'] ?? [];
+?>
 </td>
  </tr>
 </table>
@@ -53,7 +54,10 @@
 
 </center>
 
-<div class="dashboard-frame">
+<div class="dashboard-frame" data-panel-id="<?=$panel_id?>">
+<?php if (!$panelWidgets) { ?>
+    <p role="status">This panel has no widgets yet.</p>
+<?php } ?>
 <div class="gridster">
     <ul>
     </ul>
@@ -66,7 +70,6 @@
 
     const frame = document.querySelector('.dashboard-frame');
     <?php
-    $panelWidgets = $_SESSION['config']['panels'][$panel_id]['widgets'] ?? [];
     $savedColumns = 4;
     foreach ($panelWidgets as $item) {
         $position = json_decode($item['positions'] ?? 'null', true);
@@ -153,6 +156,3 @@ if ($_SESSION['config']['panels'][$panel_id]['content'] != null) {
         if (gridster.drag_api.disabled) fitDashboard();
     }).observe(frame);
 </script>
-<?php
-} 
-?>

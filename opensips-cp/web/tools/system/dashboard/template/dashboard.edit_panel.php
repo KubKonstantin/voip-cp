@@ -50,7 +50,7 @@ $stm = $link->prepare( $sql_command );
 if ($stm===FALSE) {
 	die('Failed to issue query ['.$sql_command.'], error message : ' . $link->errorInfo()[2]);
 }
-$stm->execute( $sql_vals );
+$stm->execute();
 $data_no = $stm->fetchColumn(0);
 
 if ($data_no==0) echo('<tr><td colspan="'.$colspan.'" class="rowEven" align="center"><br>'.$no_result.'<br><br></td></tr>');

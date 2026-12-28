@@ -24,13 +24,29 @@ require_once("../../../../config/session.inc.php");
 require_once("../../../../config/tools/system/dashboard/db.inc.php");
 require_once("../../../../config/db.inc.php");
 $page_name = basename($_SERVER['SCRIPT_NAME']);
-$current_tab = $_GET['panel_id'] ?? null;
 $current_req = basename($_SERVER['REQUEST_URI']);
 $page_id = substr($page_name, 0, strlen($page_name) - 4);
 $_SESSION['current_group'] = "system";
 $_SESSION['current_tool'] = "dashboard";
 $no_result = "No Data Found.";
 load_panels();
+
+// Keep database IDs as keys so the menu and the rendered panel agree.
+$sorted_panels = $_SESSION['config']['panels'] ?? [];
+uasort($sorted_panels, static fn($a, $b) =>
+	($a['order'] <=> $b['order']) ?: ($a['id'] <=> $b['id'])
+);
+$dashboardAction = $_POST['action'] ?? $_GET['action'] ?? '';
+$requestedId = $_GET['panel_id'] ?? null;
+$current_tab = (is_string($requestedId) || is_int($requestedId)) && isset($sorted_panels[$requestedId])
+	? (int)$requestedId : null;
+
+// Only navigation may fall back to another panel. Never retarget an edit.
+if (in_array($dashboardAction, ['', 'back', 'display_panel', 'view_new_panel'], true)) {
+	$current_tab ??= $dashboardAction === 'view_new_panel'
+		? array_key_last($sorted_panels) : array_key_first($sorted_panels);
+	$dashboardAction = $current_tab === null ? 'edit_panel' : 'display_panel';
+}
 ?>
 
 <html>

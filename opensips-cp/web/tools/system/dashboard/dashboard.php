@@ -47,15 +47,7 @@ $current_page="current_page_dashboard";
 if (isset($_GET['page'])) $_SESSION[$current_page]=$_GET['page'];
 else if (!isset($_SESSION[$current_page])) $_SESSION[$current_page]=1;
 
-if (isset($_POST['action'])) $action=$_POST['action'];
-else if (isset($_GET['action'])) $action=$_GET['action'];
-else $action="";
-
-if ($default == -1 && $action == "") {
-	$action = "edit_panel";
-} else if ($action == "") {
-	$action = "display_panel";
-}
+$action = $dashboardAction;
 
 if ($action=="edit_panel")
 {  	
@@ -217,12 +209,8 @@ if ($action == "details") {
 	exit();
 }
 
-if ($action == "display_panel" || $action == "view_new_panel") {
-	
-	if (isset($_GET['panel_id']))
-		$panel_id = $_GET['panel_id'];
-	else $panel_id = $default;
-	
+if ($action === "display_panel") {
+	$panel_id = $current_tab;
 	require("template/".$page_id.".main.php");
 	require("template/footer.php");
 	exit();
@@ -445,7 +433,13 @@ if ($action == "change_name_verify") {
 }
 
 
-require("template/".$page_id.".main.php");
+// Management actions already sent a redirect. Render remaining requests
+// (including older navigation links) with a panel from the loaded list.
+if (!isset($errors) && !in_array($dashboardAction,
+	['delete', 'add_verify', 'clone_panel_verify', 'move_panels', 'change_name_verify'], true)) {
+	$panel_id ??= $current_tab ?? array_key_first($sorted_panels);
+	require("template/".$page_id.".main.php");
+}
 if(isset($errors)) echo($errors);
 require("template/footer.php");
 exit();

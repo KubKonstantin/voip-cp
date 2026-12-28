@@ -35,22 +35,6 @@
 	<div class="menuItems">
 		<?php
 		$config->menu_item = array();
-		$orders = array();
-		foreach ($_SESSION['config']['panels'] as $key => $row)
-		{
-				$orders[$key] = $row['order'];
-		}
-		$sorted_panels = $_SESSION['config']['panels'];
-		array_multisort($orders, SORT_ASC, $sorted_panels);
-		if (count($sorted_panels) > 0) {
-			if (isset($_GET['action']) && $_GET['action'] == "view_new_panel")
-				$default = end($sorted_panels)['id'];
-			else $default = $sorted_panels[0]['id'];
-		}
-		else $default = -1; // edit panels (no panels available);
-
-		if (!isset($_GET['action']) || $_GET['action'] == "view_new_panel")
-			$current_tab = $default;
 		foreach ( $sorted_panels as $id => $elem)
 			$config->menu_item[] = array(
 			"dashboard.php?action=display_panel&panel_id=".$elem['id'], // page name
@@ -60,15 +44,17 @@
 				"dashboard.php?action=edit_panel", // page name
 				"Edit panels" // menu name
 		);
-		if (($_GET['action'] ?? "") == "add_blank_panel")
+		if ($dashboardAction === 'edit_panel' || $dashboardAction === 'add_blank_panel')
 			$current_req = "dashboard.php?action=edit_panel";
+		elseif ($current_tab !== null)
+			$current_req = "dashboard.php?action=display_panel&panel_id=".$current_tab;
 		$first_item = true;
 		if (!isset($config->menu_item)) echo('<font class="menuItemSelect">&nbsp;</font>');
 		else
 		foreach ($config->menu_item as $key => $value)
 		{		
 			if (!$first_item) echo('&nbsp;&nbsp;|&nbsp;&nbsp;');
-			if (($_SESSION['config']['panels'][$current_tab]['name'] ?? null) !=$config->menu_item[$key]["1"] && $current_req != $config->menu_item[$key]["0"])
+			if ($current_req !== $value[0])
 				echo('<a href="'.$config->menu_item[$key]["0"].'" class="menuItem">'.$config->menu_item[$key]["1"].'</a>');
 			else echo('<a href="'.$config->menu_item[$key]["0"].'" class="menuItemSelect">'.$config->menu_item[$key]["1"].'</a>');
 			$first_item = false;
