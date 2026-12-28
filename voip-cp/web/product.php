@@ -10,12 +10,12 @@ $entry = $voip_products[$product];
 header('Cache-Control: no-store');
 ?>
 <!doctype html>
-<html lang="ru">
+<html lang="ru" data-product="<?=htmlspecialchars($product, ENT_QUOTES, 'UTF-8')?>">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title><?=htmlspecialchars($entry['name'], ENT_QUOTES, 'UTF-8')?></title>
-  <link href="products.css" rel="stylesheet">
+  <link href="products.css?v=3" rel="stylesheet">
 </head>
 <body class="product-page">
   <main>
