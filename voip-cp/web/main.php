@@ -130,6 +130,10 @@ function toolIcon(string $id, string $group): string {
   <title><?=esc($section)?> · <?=esc($productName)?> · VoIP CP</title>
   <link rel="stylesheet" href="products.css?v=3">
   <script defer src="panel.js?v=2"></script>
+  <?php if ($product === 'asterisk'): ?>
+  <link rel="stylesheet" href="asterisk.css?v=1">
+  <script defer src="asterisk.js?v=1"></script>
+  <?php endif; ?>
 </head>
 <body data-profile="<?=hash('sha256', $account)?>">
 <div class="layout">
@@ -185,6 +189,8 @@ function toolIcon(string $id, string $group): string {
         <button id="expand" class="plain" aria-label="Развернуть инструмент" title="Развернуть инструмент" aria-pressed="false"><?=icon('expand')?></button></div>
         <iframe title="<?=esc($section)?>" name="main_body" src="<?=esc($tools[$current]['path'])?>"></iframe>
       </main>
+    <?php elseif ($product === 'asterisk'): ?>
+      <?php require __DIR__ . '/../integrations/asterisk/view.php'; ?>
     <?php else: ?>
       <main class="scroll"><div class="content">
         <section class="hero">

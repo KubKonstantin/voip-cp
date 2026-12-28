@@ -30,6 +30,13 @@ services:
       - MYSQL_USER
       - MYSQL_PASSWORD
       - MYSQL_DATABASE
+      - ASTERISK_READERS
+      - ASTERISK_DB_HOST
+      - ASTERISK_DB_PORT
+      - ASTERISK_DB_NAME
+      - ASTERISK_DB_USER
+      - ASTERISK_DB_PASSWORD
+      - ASTERISK_DB_SSL_CA
     volumes:
       - "./cp-config/db.inc.php:/var/www/html/opensips-cp/config/db.inc.php"
     ports:
