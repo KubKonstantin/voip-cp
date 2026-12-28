@@ -19,14 +19,21 @@
  * along with this program; if not, write to the Free Software
  * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
  */
-session_start();
+// Read-only polling must not queue navigation behind a slow SQL or MI call.
+session_start(['read_and_close' => true]);
+if (!isset($_SESSION['user_login'])) {
+    http_response_code(401);
+    exit;
+}
+$_SESSION['current_tool'] = 'dashboard';
+define('OCP_DASHBOARD_REFRESH', true);
 require("../../../common/cfg_comm.php");
 get_priv("dashboard");
 require("../../../../config/db.inc.php");
 require("../../../../config/tools/system/dashboard/db.inc.php");
 require("../../../../config/tools/system/dashboard/settings.inc.php");
-include("lib/db_connect.php");
 session_load_from_tool("dashboard");
+include("lib/db_connect.php");
 $table=get_settings_value_from_tool("custom_table", "dashboard");
 $widget_id = $_GET['id'];
 /* split to get the panel id */
