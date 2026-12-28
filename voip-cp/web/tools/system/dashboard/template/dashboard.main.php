@@ -100,6 +100,7 @@
 
 <?php
 
+define('OCP_DASHBOARD_RENDER', true);
 if ($_SESSION['config']['panels'][$panel_id]['content'] != null) {
  foreach ($_SESSION['config']['panels'][$panel_id]['widgets'] as $widget)
  { 	
@@ -108,10 +109,15 @@ if ($_SESSION['config']['panels'][$panel_id]['content'] != null) {
     $widget_positions = json_decode($widget['positions'], true);
     if (!class_exists($widget_content['widget_type']))
 	    continue;
+    $widget_started = hrtime(true);
     $new_widget = new $widget_content['widget_type']($widget_content);
     $new_widget->set_id($widget_content['widget_id']);
     $widget_array = $new_widget->get_as_array();//this returns info of widget as array
     $new_widget->display_widget();
+    $widget_ms = (hrtime(true) - $widget_started) / 1e6;
+    if ($widget_ms >= 500) {
+        error_log(sprintf('Dashboard slow widget=%s phase=render ms=%.0f', get_class($new_widget), $widget_ms));
+    }
 	/*
 	widget_positions is fetched from db. The following lines ignore the db widget sizes,
 	to allow sizes to be modified in the widget class. Otherwise you can't tell if you
