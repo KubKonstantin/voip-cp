@@ -4,8 +4,10 @@ variable "OCP_IMAGE" { default = "" }
 variable "CACHE_FROM" { default = "" }
 variable "CACHE_TO" { default = "" }
 
+# A non-empty CI override takes precedence over the pinned Debian image.
+variable "BASE_IMAGE" { default = "" }
+
 # Leave optional arguments unset to use the defaults in the root Dockerfile.
-variable "BASE_IMAGE" { default = null }
 variable "APT_REPOSITORY" { default = null }
 variable "APT_SECURITY_REPOSITORY" { default = null }
 variable "D3_TARBALL_URL" { default = null }
@@ -24,7 +26,7 @@ target "voip-cp" {
   cache-to   = CACHE_TO != "" ? [CACHE_TO] : []
 
   args = {
-    BASE_IMAGE              = BASE_IMAGE
+    BASE_IMAGE = trimspace(BASE_IMAGE) != "" ? trimspace(BASE_IMAGE) : "debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979"
     APT_REPOSITORY          = APT_REPOSITORY
     APT_SECURITY_REPOSITORY = APT_SECURITY_REPOSITORY
     D3_TARBALL_URL          = D3_TARBALL_URL
