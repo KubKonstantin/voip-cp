@@ -3,7 +3,7 @@ require_once(__DIR__."/../../../../system/dashboard/template/widget/widget.php")
 
 class cdr_widget extends widget
 {
-	public $total_cdrs;
+	public $total_cdrs, $today_cdrs, $yesterday_cdrs, $last_week_cdrs, $prev_week_cdrs;
 
 	function __construct($array) {
     if (isset($array['widget_refresh']) && $array['widget_refresh'] != '')
@@ -11,7 +11,14 @@ class cdr_widget extends widget
     else
       $r = 60000; # one minute is the default
 		parent::__construct($array['panel_id'], $array['widget_name'], 2, 3, $array['widget_name'], $r);
-		$this->set_cdr_entries();
+        // The dashboard sends its HTML first. Only the refresh endpoint counts calls.
+        if (defined('OCP_DASHBOARD_REFRESH')) {
+            $started = hrtime(true);
+            $this->set_cdr_entries();
+            $ms = (hrtime(true) - $started) / 1e6;
+            if ($ms >= 500) error_log(sprintf('Dashboard slow widget=cdr_widget phase=refresh ms=%.0f', $ms));
+            $this->set_status(widget::STATUS_OK);
+        }
 	}
 
 	public static function get_name() {
@@ -33,7 +40,13 @@ class cdr_widget extends widget
 	}
 
 	function echo_content() {
-		$this->display_test();
+        if (defined('OCP_DASHBOARD_REFRESH')) {
+            $this->display_test();
+            return;
+        }
+        echo '<span role="status">Загрузка CDR…</span>';
+        $id = json_encode($this->id, JSON_HEX_TAG | JSON_HEX_AMP);
+        echo '<script>document.addEventListener("DOMContentLoaded", () => refresh_widget_html('.$id.'), {once:true});</script>';
 	}
 
 	function set_cdr_entries() {
