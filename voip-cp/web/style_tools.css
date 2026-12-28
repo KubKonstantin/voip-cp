@@ -737,3 +737,84 @@ p, li, td, .menu_active, input, button {
 	.needle,.needle-center{fill:#464A4F}
 
 	  
+
+/* CP Next tools. Keep Gridster positioning and the dimensions of existing forms. */
+:root {
+    --panel-accent: #385bea;
+    --panel-line: #dfe5ef;
+    --panel-canvas: #f5f7fb;
+    --panel-ink: #192338;
+}
+body, body#admin_config {
+    background-color: var(--panel-canvas);
+    color: var(--panel-ink);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+body > center > table[width="90%"] { width: 96%; }
+body > center > table[width="90%"] > tbody > tr:first-child > td > table[width="100%"] { width: 100%; }
+.breadcrumb { color: #566984; border-color: var(--panel-line); font-weight: 500; }
+.menuItems { color: #b7c3d5; }
+a.menuItem, a.backLink, a.pageList { color: #47618a; }
+a.menuItemSelect, a.menuItem:hover, a.menuItemSelect:hover, a.backLink:hover, a.pageList:hover,
+.pagingTable, .sectionTitle, .listTitle, .pageActive { color: var(--panel-accent); }
+.menuItems a { display: inline-block; line-height: 1.6; margin: 0 3px; }
+.menuItems a.menuItemSelect { box-shadow: 0 2px var(--panel-accent); }
+.ttable {
+    border: 1px solid var(--panel-line);
+    border-radius: 10px;
+    background: white;
+    border-spacing: 0;
+}
+.ttable th {
+    background: #edf2fb;
+    color: #3e5376;
+    padding: 10px 12px;
+    text-shadow: none;
+    font-weight: 600;
+}
+.ttable td, .ttable td.rowEven, .ttable td.rowOdd, .listRecord {
+    background: white;
+    border: 0;
+    border-bottom: 1px solid #e8ecf3;
+    padding: 7px 12px;
+}
+.ttable td.rowEven { background: #fafbfe; }
+.ttable tr:hover td { background: #eef4ff; }
+.searchRecord, .dataRecord, .dataTitle { color: #52647e; font-weight: 550; }
+input, textarea, select, button { font-family: inherit; }
+.searchInput, .dataSelect, .dataInput, .boxSelect, .dataInputCustom, textarea {
+    color: var(--panel-ink);
+    background-color: white;
+    border: 1px solid #d5deec;
+    border-radius: 7px;
+    font-size: 13px;
+}
+:focus-visible { outline: 2px solid #7295ff; outline-offset: 2px; }
+.ButtonLink, .formButton, .inlineButton, .searchButton, .searchButton:first-child {
+    color: white;
+    border-radius: 8px;
+    background-color: var(--panel-accent);
+    border-color: var(--panel-accent);
+    box-shadow: none;
+}
+.ButtonLink:hover, .formButton:hover, .inlineButton:hover, .searchButton:hover,
+.searchButton:first-child:hover { background-color: #284acc; }
+.searchButton:last-child:not(:first-child) {
+    background-color: white; color: var(--panel-accent); border-color: var(--panel-line);
+}
+.formButton[name="delete"] { background-color: #c53049; border-color: #c53049; }
+.formButton[name="delete"]:hover { background-color: #a62238; }
+.formButton[name="reload"] { border-color: var(--panel-accent); }
+.formButton:disabled { background-color: #e2e8f2; border-color: #e2e8f2; color: #667893; cursor: default; }
+.formError { color: #b12743; font-style: normal; }
+#admin_config .gridster ul { background: transparent; }
+#admin_config .gridster .gs-w {
+    background-color: white; border-radius: 9px;
+    box-shadow: 0 1px 5px #1c33501c, 0 0 0 1px var(--panel-line);
+}
+#admin_config .gridster .widget_title_bar {
+    background-color: #25395c !important;
+    font: 600 12px/16px system-ui, sans-serif;
+}
+#admin_config .widget_title_bar > span:first-child { color: white !important; }
+#admin_config .gridster .preview-holder { background-color: #dce5ff !important; }
