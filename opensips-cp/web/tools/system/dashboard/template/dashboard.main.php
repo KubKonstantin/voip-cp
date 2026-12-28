@@ -118,17 +118,22 @@ $panelWidgets = $_SESSION['config']['panels'][$panel_id]['widgets'] ?? [];
 
 define('OCP_DASHBOARD_RENDER', true);
 if ($_SESSION['config']['panels'][$panel_id]['content'] != null) {
- foreach ($panelWidgets as $widget)
+ foreach ($panelWidgets as $widget_id => $widget)
  { 	
     $widget_content = json_decode($widget['content'], true);
-    $widget_id = $widget_content['widget_id'];
+    // The panel row and its content key identify the card. A clone can
+    // retain IDs from the source panel inside its saved settings.
+    if (!is_array($widget_content) || !preg_match('/^[a-zA-Z0-9_-]+$/D', (string)$widget_id))
+        continue;
+    $widget_content['panel_id'] = $panel_id;
+    $widget_content['widget_id'] = $widget_id;
     $widget_positions = json_decode($widget['positions'] ?? 'null', true);
     if (!class_exists($widget_content['widget_type']))
 	    continue;
     unset($GLOBALS['dashboard_mi_error']);
     $widget_started = hrtime(true);
     $new_widget = new $widget_content['widget_type']($widget_content);
-    $new_widget->set_id($widget_content['widget_id']);
+    $new_widget->set_id($widget_id);
     $widget_array = $new_widget->get_as_array();//this returns info of widget as array
     $new_widget->display_widget();
     $widget_ms = (hrtime(true) - $widget_started) / 1e6;

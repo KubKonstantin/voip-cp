@@ -51,13 +51,37 @@ body > center > table.result-layout[width] {
     padding: 6px 14px;
 }
 .result-filters .dataSelect { box-shadow: none; }
-.cdr-filters tbody { grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
+.cdr-filters tbody {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+}
 .cdr-filters tr:first-child td:last-child {
     display: grid;
     grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
     gap: 8px;
 }
-.cdr-filters tr:not(:first-child) select { padding: 4px; }
+/* Allow a line break only between the date and the complete time. */
+.cdr-filters .cdr-datetime {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+}
+.cdr-filters .cdr-date, .cdr-filters .cdr-time {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    flex: 1 1 184px;
+}
+.cdr-filters .cdr-date { flex-basis: 204px; }
+.cdr-filters .cdr-datetime b { flex: 0 0 8px; text-align: center; }
+.cdr-filters .cdr-datetime select {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 4px;
+}
+@media (max-width: 435px) {
+    .cdr-filters .cdr-datetime select { flex-basis: 0; }
+}
 .result-bar {
     display: flex;
     align-items: center;
@@ -118,7 +142,6 @@ body > center > table.result-layout[width] {
     .result-list td { padding: 4px 2px; }
     .result-filters > table { padding: 10px; }
     .result-filters input[type=submit], .result-bar input { padding: 5px 8px; }
-    .cdr-filters tr:not(:first-child) td:last-child { display: flex; flex-wrap: wrap; align-items: center; }
 }
 .result-layout > tbody > tr > td > br,
 .result-layout > tbody > tr > td > img[src$="/spacer.gif"],
@@ -132,6 +155,7 @@ body > center > table.result-layout[width] {
 .result-filters tr:last-child .searchRecord { font-size: 0; }
 .result-filters tr:last-child input, .result-bar input { font-size: 13px; }
 @media (min-width: 930px) and (max-width: 1189px) {
+    .cdr-filters tbody { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .cdr-filters tr:first-child { grid-column: 1 / -1; }
 }
 @media (min-width: 1190px) {

@@ -8,6 +8,8 @@ class dispatching_widget extends widget
   public $probing = 0;
   public $box_id;
   public $widget_box;
+  public $partition;
+  public $set;
 
   function __construct($array) {
     if (isset($array['widget_refresh']) && $array['widget_refresh'] != '')
@@ -96,7 +98,7 @@ class dispatching_widget extends widget
     if (($errors != null && count($errors) != 0) || $this->inactive > 0)
       $this->set_status(widget::STATUS_CRIT);
     else if ($this->probing > 0)
-      $this->set_status(STATUS_WARN);
+      $this->set_status(widget::STATUS_WARN);
   }
 
   function echo_content() {
@@ -109,15 +111,16 @@ class dispatching_widget extends widget
     if ($mi_box == null)
       return array();
     require_once("../../../common/mi_comm.php");
-    $parititons = mi_command("ds_list", null, $mi_box['mi_conn'], $errors);
+    $parititons = mi_command("ds_list", null, $mi_box['mi_conn'], $errors, true);
     if (count($errors) != 0) {
       error_log(print_r($errors, true));
       return array();
     }
     $ret = array();
-    foreach ($parititons['PARTITIONS'] as $part) {
+    foreach ($parititons['PARTITIONS'] ?? [] as $part) {
+      if (!isset($part['name'])) continue;
       $ret[$part["name"]] = array();
-      foreach ($part['SETS'] as $set)
+      foreach ($part['SETS'] ?? [] as $set)
         $ret[$part["name"]][] = $set["id"];
        sort($ret[$part["name"]]);
     }
@@ -127,53 +130,57 @@ class dispatching_widget extends widget
   public static function ds_box_selection($partition, $set) {
         echo ('
             <script>
-            var box_select = document.getElementById("widget_box");
-            box_select.addEventListener("change", function(){update_partitions();}, false);
-            var part_select = document.getElementById("widget_partition");
-            part_select.addEventListener("change", function(){update_set();}, false);
-            var partitions = {};
-            var init_partition = "'.$partition.'";
-            var init_set = "'.$set.'";
-            function update_partitions() {
-                var box_select = document.getElementById("widget_box");
-                var selected_box = box_select.value;
-                var part_select = document.getElementById("widget_partition"); 
-                part_select.options.length = 1;
-                part_select.selectedIndex = 0;
-                fetch_widget_info("dispatching_widget", "fetch_box_parts", "widget_box="+selected_box)
-                .then(data => {
-                  partitions = data;
-		              Object.keys(data).forEach(part => {
-                    var opt = document.createElement("option");
-                    opt.value = part;
-                    opt.textContent = part;
-                    part_select.appendChild(opt);
-                    if (init_partition == part)
-                      part_select.selectedIndex = part_select.options.length - 1;
-		              });
-                  init_partition = "";
-                  update_set();
-		            });
-            };
-            function update_set() {
-              var set_select = document.getElementById("widget_set"); 
-              var part_select = document.getElementById("widget_partition"); 
-              var partition = part_select.value;
-              set_select.options.length = 1;
-              set_select.selectedIndex = 0;
-              if (partition in partitions) {
-                partitions[partition].forEach(set => {
-                  var opt = document.createElement("option");
-                  opt.value = set;
-                  opt.textContent = set;
-                  set_select.appendChild(opt);
-                  if (init_set == set)
-                    set_select.selectedIndex = set_select.options.length - 1;
-                });
+            (() => {
+              // A single box is a hidden input. The optional empty lists
+              // also start as hidden inputs until MI supplies their options.
+              const form = document.currentScript.closest("form");
+              const box = form.elements.namedItem("widget_box");
+              function makeSelect(name, initial) {
+                const input = form.elements.namedItem(name);
+                const mask = form.elements.namedItem(name + "-mask");
+                if (mask) mask.remove();
+                const select = document.createElement("select");
+                select.name = select.id = name;
+                select.className = "dataSelect";
+                input.replaceWith(select);
+                fill(select, [], initial);
+                return select;
               }
-              init_set = "";
-            }
-            update_partitions();
+              function fill(select, values, current) {
+                select.replaceChildren(new Option("Empty ...", ""));
+                const options = new Set(values.map(String));
+                if (current) options.add(current);
+                for (const value of options) select.add(new Option(value, value));
+                select.value = current;
+              }
+              const part = makeSelect("widget_partition", '.json_encode((string)$partition, JSON_HEX_TAG).');
+              const set = makeSelect("widget_set", '.json_encode((string)$set, JSON_HEX_TAG).');
+              let partitions = {};
+              let request = 0;
+              async function loadParts() {
+                const seq = ++request;
+                if (!box.value) return;
+                try {
+                  const data = await fetch_widget_info("dispatching_widget", "fetch_box_parts",
+                    "widget_box=" + encodeURIComponent(box.value));
+                  if (seq !== request || !data) return;
+                  partitions = data;
+                  fill(part, Object.keys(data), part.value);
+                  fill(set, data[part.value] || [], set.value);
+                } catch {
+                  // Saved choices and the delete form remain usable offline.
+                  part.title = "Dispatcher partitions unavailable";
+                }
+              }
+              box.addEventListener("change", () => {
+                partitions = {};
+                fill(part, [], "");
+                fill(set, [], "");
+                loadParts();
+              });
+              part.addEventListener("change", () => fill(set, partitions[part.value] || [], ""));
+              loadParts();
+            })();
             </script>
         ');
   }

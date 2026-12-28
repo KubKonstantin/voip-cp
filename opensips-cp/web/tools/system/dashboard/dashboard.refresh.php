@@ -35,9 +35,19 @@ require("../../../../config/tools/system/dashboard/settings.inc.php");
 session_load_from_tool("dashboard");
 include("lib/db_connect.php");
 $table=get_settings_value_from_tool("custom_table", "dashboard");
-$widget_id = $_GET['id'];
-/* split to get the panel id */
-$panel_id = explode("_", $widget_id)[1];
+$widget_id = $_GET['id'] ?? '';
+if (!is_string($widget_id) || !preg_match('/^[a-zA-Z0-9_-]+$/D', $widget_id)) {
+    http_response_code(400);
+    return;
+}
+// A cloned panel can keep the source key. Older clients only send id.
+$panel_id = $_GET['panel_id'] ?? null;
+if ($panel_id === null && preg_match('/^panel_([0-9]+)_widget_[0-9]+$/D', $widget_id, $parts))
+    $panel_id = $parts[1];
+if (!is_string($panel_id) || !preg_match('/^[0-9]+$/D', $panel_id)) {
+    http_response_code(400);
+    return;
+}
 
 $sql = 'SELECT content FROM '.$table.' WHERE id = ? ';
 $stm = $link->prepare($sql);
@@ -46,17 +56,20 @@ if ($stm->execute(array($panel_id)) == false) {
 	return;
 }
 
-$resultset = $stm->fetchAll(PDO::FETCH_ASSOC)[0];
-$widgets = json_decode($resultset["content"], true);
+$resultset = $stm->fetchAll(PDO::FETCH_ASSOC)[0] ?? null;
+$widgets = json_decode($resultset["content"] ?? '{}', true);
 if (!isset($widgets[$widget_id])) {
-	error_log("unknown widget $widget_id");
+    http_response_code(404);
 	return;
 }
 load_widgets();
 $widget = json_decode($widgets[$widget_id], true);
-$widget_type = $widget['widget_type'];
-if (!class_exists($widget['widget_type']))
-	return;
+$widget['panel_id'] = $panel_id;
+$widget['widget_id'] = $widget_id;
+if (!isset($widget['widget_type']) || !class_exists($widget['widget_type'])) {
+    http_response_code(404);
+    return;
+}
 $new_widget = new $widget['widget_type']($widget);
 $new_widget->set_id($widget['widget_id']);
 

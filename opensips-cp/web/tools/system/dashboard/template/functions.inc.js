@@ -229,7 +229,9 @@ async function refreshWidget(id, render) {
   loadingWidgets.add(id);
   element.setAttribute('aria-busy', 'true');
   try {
-    const response = await fetch('dashboard.refresh.php?id=' + encodeURIComponent(id));
+    const panel = element.closest('.dashboard-frame');
+    const query = new URLSearchParams({id, panel_id: panel.dataset.panelId});
+    const response = await fetch('dashboard.refresh.php?' + query);
     if (!response.ok) {
       const method = response.headers.get('X-Dashboard-Method');
       const prefix = method ? 'MI ' + method + ': ' : 'MI: ';
@@ -237,9 +239,13 @@ async function refreshWidget(id, render) {
       if (response.headers.get('X-Dashboard-MI') === '-32601') {
         return widgetError(id, prefix + 'метод недоступен (−32601)');
       }
-      throw new Error('Widget request failed');
+      if (response.status === 401) return widgetError(id, 'Сессия истекла. Войдите снова');
+      if (response.status === 404) return widgetError(id, 'Виджет не найден на панели. Обновите страницу');
+      return widgetError(id, prefix + 'ошибка обновления (HTTP ' + response.status + ')');
     }
-    const status = render(element, await response.text());
+    const text = await response.text();
+    if (!text.trim()) return widgetError(id, 'Пустой ответ Dashboard');
+    const status = render(element, text);
     refresh_widget_status(status, id);
   } catch {
     widgetError(id, 'Не удалось обновить данные');

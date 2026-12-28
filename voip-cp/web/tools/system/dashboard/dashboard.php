@@ -109,16 +109,26 @@ if ($action =="import_widget_true") {
 
 }
 
+// Use only the exact card on the requested panel, even for cloned widgets.
+if (in_array($action, ['edit_widget', 'edit_widget_verify', 'delete_widget'], true)) {
+    $panel_id = $_GET['panel_id'] ?? '';
+    $widget_id = $_GET['widget_id'] ?? '';
+    if (!is_string($panel_id) || !is_string($widget_id)
+        || !isset($_SESSION['config']['panels'][$panel_id]['widgets'][$widget_id])) {
+        echo '<div class="formError">This widget no longer exists. <a href="dashboard.php">Reload Dashboard</a></div>';
+        require("template/footer.php");
+        exit();
+    }
+    // csrfguard_validate() already checked non-empty POST bodies above.
+    if ($action !== 'edit_widget' && ($_SERVER['REQUEST_METHOD'] !== 'POST' || !$_POST || ($_SESSION['read_only'] ?? true))) {
+        echo '<div class="formError">Widget change denied.</div>';
+        require("template/footer.php");
+        exit();
+    }
+}
+
 if ($action=="edit_widget")
-{  	
-	$widget_id = $_GET['widget_id'];
-	$panel_id = $_GET['panel_id'];
-	// a stale link (e.g. browser history) can name a widget that was deleted
-	if (!isset($_SESSION['config']['panels'][$panel_id]['widgets'][$widget_id])) {
-		echo('<div class="formError">This widget no longer exists.</div>');
-		require("template/footer.php");
-		exit();
-	}
+{
 	$widget_content = json_decode($_SESSION['config']['panels'][$panel_id]['widgets'][$widget_id]['content'], true);
     require("template/widget/".$page_id.".edit_widget.php");
 	require("template/footer.php");
@@ -132,9 +142,7 @@ if ($action=="edit_widget_verify")
 	    if (substr($key, 0, 4) === "CSRF")
 		    unset($widget_params[$key]);
 	}
-	$widget_id = $_GET['widget_id'];
 	$widget_type = $_GET['widget_type'];
-	$panel_id = $_GET['panel_id'];
 	$widget_params['panel_id'] = $panel_id;
 	$widget_params['widget_type'] = $widget_type;
 	$widget_params['widget_id'] = $widget_id;
@@ -174,32 +182,21 @@ if ($action=="delete")
 
 if ($action=="delete_widget")
 {
-	if(!$_SESSION['read_only']){
-
-		$panel_id = $_GET['panel_id'];
-		$widget_id = $_GET['widget_id'];
-		
-		$stored_widgets = json_decode($_SESSION['config']['panels'][$panel_id]['content'], true);
-		unset($stored_widgets[$widget_id]);
-		$stored_positions = [];
-		foreach($_SESSION['config']['panels'][$panel_id]['widgets'] as $w_id => $w) {
-			if ($w_id != $widget_id)
-				$stored_positions[] = json_decode($w['positions']);
-		}
-		$sql = 'UPDATE '.$table.' SET content = ?, positions = ? WHERE id = ? ';
-		$stm = $link->prepare($sql);
-		if ($stm === false) {
-			die('Failed to issue query ['.$sql.'], error message : ' . print_r($link->errorInfo(), true));
-		}
-	
-		if ($stm->execute( array(json_encode($stored_widgets), json_encode($stored_positions), $panel_id)) == false)
-			echo('<tr><td align="center"><div class="formError">'.print_r($stm->errorInfo(), true).'</div></td></tr>');
-		load_panels();
-
-	}else{
-
-		$errors= "User with Read-Only Rights";
-	}
+    $panel = $_SESSION['config']['panels'][$panel_id];
+    $stored_widgets = json_decode($panel['content'], true);
+    unset($stored_widgets[$widget_id]);
+    // Keep every other position intact, including cards without coordinates.
+    $stored_positions = array_values(array_filter(
+        (array)json_decode($panel['positions'] ?? '[]'),
+        static fn($position) => (string)($position->id ?? '') !== $widget_id
+    ));
+    $sql = 'UPDATE '.$table.' SET content = ?, positions = ? WHERE id = ?';
+    $stm = $link->prepare($sql);
+    if (!$stm || !$stm->execute([json_encode($stored_widgets), json_encode($stored_positions), $panel_id])) {
+        $errors = 'Could not delete the widget.';
+    } else {
+        load_panels();
+    }
 }
 
 if ($action == "details") {
