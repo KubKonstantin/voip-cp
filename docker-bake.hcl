@@ -29,5 +29,4 @@ target "voip-cp" {
   tags = [
     "${REPOSITORY}/voip-cp:${APP_VERSION}"
   ]
-  target = "voip-cp"
 }
