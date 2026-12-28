@@ -159,18 +159,25 @@ function refresh_widget_json(widget_id, func) {
   });
 }
 
-function refresh_widget_html(widget_id) {
-
-  fetch_widget_data(widget_id).then(data => {
-    var status = data.split('\n')[0];
-    data = data.slice(status.length + 1);
-    refresh_widget_status(status, widget_id);
-
-    const element = document.getElementById(widget_id).getElementsByClassName('widget_body')[0];
-
-    element.innerHTML = data;
-  });
-
+// A timer tick must not stack another query on a widget still loading.
+const loadingWidgets = new Set();
+async function refresh_widget_html(widget_id) {
+  const element = document.getElementById(widget_id)?.querySelector('.widget_body');
+  if (!element || loadingWidgets.has(widget_id)) return;
+  loadingWidgets.add(widget_id);
+  element.setAttribute('aria-busy', 'true');
+  try {
+    const data = await fetch_widget_data(widget_id);
+    if (!data || !/^[0-3]\n/.test(data)) throw new Error('Invalid widget response');
+    refresh_widget_status(data[0], widget_id);
+    element.innerHTML = data.slice(2);
+  } catch {
+    refresh_widget_status(3, widget_id);
+    element.textContent = 'Не удалось обновить данные';
+  } finally {
+    element.removeAttribute('aria-busy');
+    loadingWidgets.delete(widget_id);
+  }
 }
 
 function centerMe(element) {
