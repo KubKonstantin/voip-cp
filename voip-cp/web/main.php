@@ -123,12 +123,12 @@ function toolIcon(string $id, string $group): string {
 }
 ?>
 <!doctype html>
-<html lang="ru">
+<html lang="ru" data-product="<?=esc($product)?>">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title><?=esc($section)?> · <?=esc($productName)?> · VoIP CP</title>
-  <link rel="stylesheet" href="products.css?v=2">
+  <link rel="stylesheet" href="products.css?v=3">
   <script defer src="panel.js?v=2"></script>
 </head>
 <body data-profile="<?=hash('sha256', $account)?>">
@@ -191,7 +191,7 @@ function toolIcon(string $id, string $group): string {
           <div class="signal" aria-hidden="true">
             <svg viewBox="0 0 800 240" preserveAspectRatio="none">
               <defs>
-                <linearGradient id="wave"><stop stop-color="#808dff" stop-opacity="0"/><stop offset=".38" stop-color="#b0baff"/><stop offset=".74" stop-color="#63eeff"/><stop offset="1" stop-color="#a7b2ff"/></linearGradient>
+                <linearGradient id="wave"><stop stop-color="var(--wave-start)" stop-opacity="0"/><stop offset=".38" stop-color="var(--wave-mid)"/><stop offset=".74" stop-color="var(--wave-peak)"/><stop offset="1" stop-color="var(--wave-end)"/></linearGradient>
               </defs>
               <g fill="none" stroke="url(#wave)">
                 <?php for ($i=0; $i<40; $i++): ?>
