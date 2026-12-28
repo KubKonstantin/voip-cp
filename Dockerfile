@@ -1,6 +1,6 @@
 # Required: full, approved image reference including @sha256:<64 hex digits>.
 ARG BASE_IMAGE
-FROM ${BASE_IMAGE}
+FROM ${BASE_IMAGE} AS voip-cp
 ARG BASE_IMAGE
 ARG APT_REPOSITORY=http://deb.debian.org/debian
 ARG APT_SECURITY_REPOSITORY=http://deb.debian.org/debian-security
