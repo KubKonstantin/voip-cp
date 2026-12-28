@@ -192,8 +192,22 @@ body#admin_config.dashboard-page > center > table table { width: 100%; }
 }
 .dashboard-frame [data-widget="cdr_widget"] .menuItem { color: #295879; }
 .dashboard-frame .widget_body svg { max-width: 100%; }
-.dashboard-frame [data-widget="registered_users_widget"] svg,
-.dashboard-frame [data-widget="registered_users_widget"] svg g > text:first-of-type { transform: none; }
+.dashboard-frame .users-chart svg {
+    display: block;
+    margin: auto;
+    height: auto;
+}
+.dashboard-frame :is([data-widget="dispatching_widget"], [data-widget="gateways_widget"],
+    [data-widget="rtpproxy_widget"], [data-widget="rtpengine_widget"]) .widget_body > table {
+    table-layout: auto !important;
+    width: auto !important;
+}
+.dashboard-frame .widget_body > table td:last-child {
+    font-variant-numeric: tabular-nums;
+}
+.dashboard-frame .widget_body > table td:first-child + td:last-child {
+    padding-left: 14px;
+}
 .dashboard-frame .chart-gauge svg { width: min(220px, 100%); }
 .dashboard-frame .gridster li .dashboard_menu {
     top: 2px !important;
@@ -211,6 +225,8 @@ body#admin_config.dashboard-page > center > table table { width: 100%; }
     inset: 30px 6px 4px;
     display: grid;
     place-content: center;
+    white-space: pre-line;
+    text-wrap: balance;
     color: #962437;
     font: 600 13px/1.5 system-ui, sans-serif;
     overflow-wrap: anywhere;

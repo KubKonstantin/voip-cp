@@ -1,76 +1,32 @@
-<!DOCTYPE html>
-<meta charset="utf-8">
-
-<!-- Load d3.js -->
 <?php require_once(__DIR__."/load_d3.php"); ?>
-
-<!-- Create a div where the graph will take place -->
-<div id=<?=$_SESSION['ru_widget_id']?>></div>
-
-<!-- Color scale -->
-
+<div class="users-chart"></div>
 <script>
-
-
-display_pie_chart(<?php echo json_encode($_SESSION['pie_elements']) ?>);
-
-function display_pie_chart(arg1) {
-var width = 250
-    height = 143
-    margin = 16
-
-var radius = Math.min(118, height) / 2 - margin
-var total = arg1['total_subs'];
-var reg = arg1['reg_subs'];
-var contacts = arg1['reg_contacts'];
-
-var svg = d3.select("#" + "<?=$_SESSION['ru_widget_id']?>")
-  .append("svg")
-    .attr("width", width)
-    .attr("height", height)
-    .attr("transform", "translate(" + (1 - 15)+ "," + (-13) + ")")
-  .append("g")
-    .attr("transform", "translate(" + 55 + "," + (height / 2) + ")");
-
-var data = {"Reg. Users": reg, "": (total?total:1)-reg}
-
-var color = d3.scaleOrdinal()
-  .domain(Object.keys(data))
-  .range(d3.schemeSet2);
-
-var pie = d3.pie()
-  .value(function(d) {return d.value; })
-var data_ready = pie(Object.entries(data).map(([key, value]) => ({key, value})))
-
-var arcGenerator = d3.arc()
-  .innerRadius(0)
-  .outerRadius(radius)
-
-svg
-  .selectAll('mySlices')
-  .data(data_ready)
-  .enter()
-  .append('path')
-    .attr('d', arcGenerator)
-    .attr('fill', function(d){ return(color(d.data.key)) })
-    .attr("stroke", "black")
-    .style("stroke-width", "2px")
-    .style("opacity", 0.7)
-
-svg
-  .selectAll('mySlices')
-  .data(data_ready)
-  .enter()
-  .append('text')
-  .text(function(d){ return (d.data.key==""?"":d.data.key + " " + (total!=0?(d.data.value/total * 100):0).toFixed(2) + "%")})
-  .attr("transform", function(d) { return "translate(" + arcGenerator.centroid(d) + ")";  })
-  .style("text-anchor", "middle")
-  .style("font-size", 9)
-
-  svg.append("text").attr("x", 51).attr("y", -45 ).text("Total users: " + total).style("font-size", "9px").attr("alignment-baseline","middle").attr("cursor", "pointer");
-    
-  svg.append("text").attr("x", 51).attr("y", -25 ).text("Reg. users: " + reg).style("font-size", "9px").attr("alignment-baseline","middle").attr("cursor", "pointer");
-    
-  svg.append("text").attr("x", 51).attr("y", -5 ).text("Reg. contacts: " + contacts).style("font-size", "9px").attr("alignment-baseline","middle").attr("cursor", "pointer");
-}
+(() => {
+  const values = <?=json_encode($_SESSION['pie_elements'], JSON_HEX_TAG)?>;
+  const {total_subs: total, reg_subs: registered, reg_contacts: contacts} = values;
+  const available = total > 0 && registered != null && registered >= 0 && +registered <= +total;
+  const ratio = available ? registered / total : null;
+  const label = available ? (ratio * 100).toFixed(1) + '%' : '—';
+  const svg = d3.select(document.currentScript.previousElementSibling)
+    .append('svg').attr('viewBox', '0 0 250 120').attr('width', 250).attr('height', 120)
+    .attr('font-family', 'system-ui, sans-serif').attr('fill', '#263e50');
+  const chart = svg.append('g').attr('transform', 'translate(50,60)');
+  chart.append('circle').attr('r', 37).attr('fill', 'none')
+    .attr('stroke', '#e8f0ee').attr('stroke-width', 11);
+  if (available) {
+    chart.append('path').attr('fill', '#11816d')
+      .attr('d', d3.arc().innerRadius(31.5).outerRadius(42.5)
+        .startAngle(0).endAngle(ratio * 2 * Math.PI)());
+  }
+  chart.append('text').attr('y', 5).attr('text-anchor', 'middle')
+    .attr('font-size', 14).text(label);
+  const rows = [['Total users', total], ['Reg. users', registered], ['Reg. contacts', contacts]];
+  rows.forEach(([title, value], i) => {
+    const y = 38 + i * 26;
+    svg.append('text').attr('x', 103).attr('y', y).attr('font-size', 11)
+      .attr('font-weight', 500).text(title);
+    svg.append('text').attr('x', 243).attr('y', y).attr('text-anchor', 'end')
+      .attr('font-size', 12).text(value ?? '—');
+  });
+})();
 </script>

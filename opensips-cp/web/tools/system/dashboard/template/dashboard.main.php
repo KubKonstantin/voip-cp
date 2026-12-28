@@ -22,7 +22,7 @@
 ?>
 <head>
 <link href="../../../style_tools.css" type="text/css" rel="StyleSheet">
-    <link rel="stylesheet" type="text/css" href="css/widget.css?v=2">
+    <link rel="stylesheet" type="text/css" href="css/widget.css?v=3">
     <link rel="stylesheet" type="text/css" href="css/jquery.gridster.min.css">
     <script src="../../../common/vendor/jquery-3.7.1.min.js"></script>
     <script src="jquery.gridster.min.js" type="text/javascript" charset="utf-8"></script>

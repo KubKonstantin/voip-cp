@@ -20,6 +20,25 @@ function addWidget(grid, content, sizeX, sizeY, col, row) {
 function fitDashboard() {
   const list = gridster.$el[0];
   const cards = [...list.children].filter(card => card.classList.contains('gs-w'));
+  // Standard cards share a width. Keep their saved reading order, but don't
+  // carry empty half-card columns or staggered row starts into the viewer.
+  if (cards.length && cards.every(card => +card.dataset.sizex === 2)) {
+    const perRow = Math.min(4, cards.length, Math.max(1, Math.floor((list.clientWidth + 12) / 264)));
+    cards.sort((a, b) => a.dataset.row - b.dataset.row || a.dataset.col - b.dataset.col);
+    list.style.gridTemplateColumns = 'repeat(' + perRow + ', minmax(0, 1fr))';
+    for (let i = 0; i < cards.length; i += perRow) {
+      const row = cards.slice(i, i + perRow);
+      const height = Math.max(...row.map(card => +card.dataset.sizey));
+      row.forEach((card, j) => {
+        card.style.order = i + j;
+        card.style.gridColumn = 'auto';
+        card.style.gridRow = 'auto / span ' + height;
+      });
+    }
+    return;
+  }
+
+  // Custom layouts can contain wider charts and single-column counters.
   let columns = Math.max(2, Math.floor((list.clientWidth + 12) / 132));
   const rightEdge = Math.max(1, ...cards.map(card => +card.dataset.col + +card.dataset.sizex - 1));
   const wrap = rightEdge > columns;
@@ -157,7 +176,7 @@ function widgetError(id, reason) {
   const card = document.getElementById(id);
   const message = document.createElement('div');
   message.className = 'widget-error';
-  message.textContent = reason;
+  message.textContent = String(reason).replace(/^(MI [^:]+):\s+/, '$1\n');
   card.querySelector('.widget_body').hidden = true;
   card.append(message);
 }

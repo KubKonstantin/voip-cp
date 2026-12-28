@@ -21,124 +21,142 @@
  */
 
 require_once("../../../common/cfg_comm.php");
+
+if (($_GET['action'] ?? '') === 'csv_token' && $_SERVER['REQUEST_METHOD'] === 'GET') {
+    require_once("../../../../config/session.inc.php");
+    $name = 'CSRFGuard_cdr_' . bin2hex(random_bytes(12));
+    header('Cache-Control: no-store');
+    header('Content-Type: application/json');
+    echo json_encode(['name' => $name, 'value' => csrfguard_generate_token($name)]);
+    exit;
+}
+
+// The common header authenticates the user and loads the tool settings once.
+$exporting = ($_POST['export'] ?? '') === 'Export';
+if ($exporting) ob_start();
 require("template/header.php");
-
-global $config;
-
-$current_page="current_page_cdrviewer";
-
-session_load();
-
 csrfguard_validate();
+if ($exporting) ob_end_clean();
 
-include("lib/db_connect.php");
+$show_field = cdr_columns(get_settings_value('show_field'));
+$idField = get_settings_value('cdr_id_field_name');
+$callField = get_settings_value('sip_call_id_field_name');
+$perPage = max(1, (int)get_settings_value('results_per_page'));
+$cdr_table = get_settings_value('cdr_table');
+$action = $_POST['action'] ?? $_GET['action'] ?? '';
+$search = $action === 'search' && !empty($_POST);
 
-$cdr_repository_path = get_settings_value('cdr_repository_path');
-$cdr_set_field_names = get_settings_value('cdr_set_field_names');
-$delay = get_settings_value('delay');
-$show_field = get_settings_value('show_field');
-if (isset($show_field[0])) {
-	/* the array is not associative, so we shall convert it */
-	$num_fields = $show_field;
-	$show_field = array();
-	for ($i = 0; $i < count($num_fields); $i++) {
-		$k = array_keys($num_fields[$i])[0];
-		$show_field[$k] = $num_fields[$i][$k];
-	}
+// An empty start after Show All is intentional. Apply the initial window only
+// to sessions that haven't selected a filter yet.
+$start = $_SESSION['cdrviewer_search_start'] ?? '';
+$end = $_SESSION['cdrviewer_search_end'] ?? '';
+$field = $_SESSION['cdrviewer_search_cdr_field'] ?? '';
+$term = $_SESSION['cdrviewer_search_val'] ?? '';
+if ($search) {
+    $clear = isset($_POST['show_all']);
+    $field = $clear ? '' : ($_POST['cdr_field'] ?? '');
+    if ($field === 'none') $field = '';
+    $term = $field === '' ? '' : ($_POST['search_regexp'] ?? '');
+    $start = $clear ? '' : cdr_filter_date('start');
+    $end = $clear ? '' : cdr_filter_date('end');
+} elseif (!isset($_SESSION['cdrviewer_search_start']) && $end === '' && $term === '') {
+    $start = date('Y-m-d H:i:s', time() - 86400);
+}
+if (!is_string($field) || !is_string($term) ||
+    ($field !== '' && !array_key_exists($field, $show_field))) {
+    http_response_code(400);
+    exit('Invalid CDR field.');
+}
+if ($exporting && $start === '' && $end === '' && $term === '') {
+    http_response_code(400);
+    exit('Select a date or search filter before exporting.');
 }
 
-if (isset($_POST['action'])) $action=$_POST['action'];
-else if (isset($_GET['action'])) $action=$_GET['action'];
-else $action="";
+// The export uses the submitted filters without changing the open list.
+if (!$exporting) {
+    $_SESSION['cdrviewer_search_start'] = $start;
+    $_SESSION['cdrviewer_search_end'] = $end;
+    $_SESSION['cdrviewer_search_cdr_field'] = $field;
+    $_SESSION['cdrviewer_search_val'] = $term;
+    $_SESSION['user_active_page'] = $page_name;
+    // Generate the one-use form token before releasing the session lock.
+    ob_start();
+    csrfguard_generate();
+    $csrfFields = ob_get_clean();
+}
+session_write_close();
+require("lib/db_connect.php");
 
-if (isset($_GET['page'])) $_SESSION[$current_page]=$_GET['page'];
-else if (!isset($_SESSION[$current_page])) $_SESSION[$current_page]=1;
-
-
-
-
-if ($action=="search")
-{
-	$_SESSION[$current_page]=1;
-
-	$show_all = $_POST['show_all'];
-	$search_regexp = $_POST['search_regexp'];
-	$cdr_field = $_POST['cdr_field'];
-	$start_year = $_POST['start_year'];
-	$start_month = $_POST['start_month'];
-	$start_day = $_POST['start_day'];
-	$start_hour = $_POST['start_hour'];
-	$start_minute = $_POST['start_minute'];
-	$start_second = $_POST['start_second'];
-	$end_year = $_POST['end_year'];
-	$end_month = $_POST['end_month'];
-	$end_day = $_POST['end_day'];
-	$end_hour = $_POST['end_hour'];
-	$end_minute = $_POST['end_minute'];
-	$end_second = $_POST['end_second'];
-
-	if ($show_all=="Show All") {
-
-		$_SESSION['cdrviewer_search_val']="";
-		$_SESSION['cdrviewer_search_cdr_field']="";
-		$_SESSION['cdrviewer_search_start']="";
-		$_SESSION['cdrviewer_search_end']="";
-
-	}
-
-	else {
-		if ($cdr_field=="none") {
-			$_SESSION['cdrviewer_search_val']="";
-			$_SESSION['cdrviewer_search_cdr_field']="";
-		} else {
-			$_SESSION['cdrviewer_search_val']=$search_regexp;
-			$_SESSION['cdrviewer_search_cdr_field'] = $cdr_field ;
-		}
-		if ($start_year=="none")
-			$_SESSION['cdrviewer_search_start']="";
-		else
-			$_SESSION['cdrviewer_search_start']=$start_year."-".$start_month."-".$start_day." ".$start_hour.":".$start_minute.":".$start_second;
-		if ($end_year=="none")
-			$_SESSION['cdrviewer_search_end']="";
-		else
-			$_SESSION['cdrviewer_search_end']=$end_year."-".$end_month."-".$end_day." ".$end_hour.":".$end_minute.":".$end_second;
-	}
+$quote = $config->db_driver === 'pgsql' ? '"' : '`';
+$identifier = static function ($name) use ($quote) {
+    return $quote . str_replace($quote, $quote . $quote, $name) . $quote;
+};
+$table = implode('.', array_map($identifier, explode('.', $cdr_table)));
+$idSql = $identifier($idField);
+$timeSql = $identifier('time');
+$filters = [];
+$params = [];
+if ($start !== '') {
+    $filters[] = "$timeSql >= ?";
+    $params[] = $start;
+}
+if ($end !== '') {
+    $filters[] = "$timeSql <= ?";
+    $params[] = $end;
+}
+if ($field !== '' && $term !== '') {
+    $filters[] = $identifier($field) . (str_contains($term, '%') ? ' LIKE ?' : ' = ?');
+    $params[] = $term;
+}
+$from = " FROM $table" . ($filters ? ' WHERE ' . implode(' AND ', $filters) : '');
+$order = " ORDER BY $timeSql DESC, $idSql DESC";
+if ($exporting) {
+    cdr_put_to_download($from . $order, $params, $identifier);
+    exit;
 }
 
-if ($export == "Export") {
-
-	$search_regexp=$_SESSION['cdrviewer_search_val'];
-	$cdr_field = $_SESSION['cdrviewer_search_cdr_field'];
-
-
-	if (($cdr_field!="") && ($search_regexp!="")) $sql_search.=" and ".$cdr_field.' like "%'.$search_regexp.'%"' ;
-
-
-	$search_start=$_SESSION['cdrviewer_search_start'];
-	$search_end=$_SESSION['cdrviewer_search_end'];
-
-	if (($search_start != "" ) ||  ($search_start != "" ) || ($sql_search!="" ))  {
-		register_shutdown_function(function(){
-			$error = error_get_last();
-			if(null !== $error)
-			{
-				require("../../../../web/common/cfg_comm.php");
-				echo "Not enough resources to export the selected CDRs!<br>";
-				echo "Please use a filter that will return fewer results<br>";
-				echo "If that is not possible, consider increasing your PHP memory allocated and/or execution time<br>";
-				print_back_input();
-				exit();
-			}
-		});
-		cdr_put_to_download($search_start,$search_end,$sql_search,"cdr-temp.csv");
-	}
-	exit();
+// Only the explicit total link runs a count, with the same filters as the list.
+$total = null;
+if (!$search && ($_GET['total'] ?? '') === '1') {
+    $count = $link->prepare("SELECT COUNT(*)" . $from);
+    $count->execute($params);
+    $total = (int)$count->fetchColumn();
+    $count->closeCursor();
 }
 
+$page = $search ? 1 : (filter_var($_GET['page'] ?? 1, FILTER_VALIDATE_INT,
+    ['options' => ['min_range' => 1, 'max_range' => intdiv(PHP_INT_MAX, $perPage)]]) ?: 1);
+$direction = $search ? '' : ($_GET['direction'] ?? '');
+$anchorTime = $_GET['at'] ?? null;
+$anchorId = $_GET['id'] ?? null;
+$seek = in_array($direction, ['older', 'newer'], true) &&
+    is_string($anchorTime) && $anchorTime !== '' && is_string($anchorId) && $anchorId !== '';
+$backwards = $seek && $direction === 'newer';
+$offset = '';
+if ($seek) {
+    // ID breaks ties between calls with exactly the same timestamp.
+    $op = $backwards ? '>' : '<';
+    $from .= ($filters ? ' AND ' : ' WHERE ') .
+        "($timeSql $op ? OR ($timeSql = ? AND $idSql $op ?))";
+    array_push($params, $anchorTime, $anchorTime, $anchorId);
+    if ($backwards) $order = " ORDER BY $timeSql ASC, $idSql ASC";
+} elseif ($page > 1) {
+    // Support existing bookmarks and explicit jumps to a page number.
+    $offset = ' OFFSET ' . (($page - 1) * $perPage);
+}
+$fields = array_unique(array_merge(array_keys($show_field), ['time', $idField]));
+$columns = implode(', ', array_map($identifier, $fields));
+$sql = "SELECT $columns" . $from . $order . ' LIMIT ' . ($perPage + 1) . $offset;
+$stm = $link->prepare($sql);
+$stm->execute($params);
+$result = $stm->fetchAll(PDO::FETCH_ASSOC);
+$stm->closeCursor();
+$extra = count($result) > $perPage;
+if ($extra) array_pop($result);
+if ($backwards) $result = array_reverse($result);
+$hasPrev = $backwards ? $extra : $page > 1;
+$hasNext = $backwards || $extra;
 
-require("lib/".$page_id.".main.js");
-require("template/".$page_id.".main.php");
+require("lib/cdrviewer.main.js");
+require("template/cdrviewer.main.php");
 require("template/footer.php");
-exit();
-
-?> 

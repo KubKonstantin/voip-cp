@@ -180,121 +180,60 @@ function cdr_export($start_time,  $end_time ) {
 
 }
 
-function cdr_put_to_download($start_time , $end_time , $sql_search , $outfile){
- 
-	global $config ;
-	$export_csv = get_settings_value("export_csv");
-	global $cdr_set_field_names;
-	global $cdr_export_time_limit;
-	global $link;
-
-	$cdr_table = get_settings_value("cdr_table");
-
-	$sql = "select * " ;
-	$sql_vals=array();
-
-	$sql.=" from ".$cdr_table . " where (1=1) ";
-
-
-	if (($start_time !="")) {
-		$sql.=" and ?  <= time ";
-		array_push( $sql_vals, $start_time);
-	}
-
-
-	if (($end_time !="")){
-		$sql.=" and time <= ? "   ;
-		array_push( $sql_vals, $end_time);
-	}
-
-
-	if ($sql_search!="") $sql.=  $sql_search  ;
-	if ($config->db_driver == "mysql")
-		$link->setAttribute(PDO::MYSQL_ATTR_USE_BUFFERED_QUERY, false);
-	if (isset($cdr_export_time_limit))
-		set_time_limit ($cdr_export_time_limit);
-
-	$sql .= " order by time desc " ;
-	
-	$stm = $link->prepare($sql);
-	if ($stm === false)
-		die('Failed to issue query, error message : ' . print_r($link->errorInfo(), true));
-	$stm->execute( $sql_vals );
-
-	$f = fopen($outfile, "w");
-
-	$field_separator = ",";
-	$line_terminator = "\n" ;
-	
-	if ($cdr_set_field_names == 1 ) {
-
-		$line = "";
-		$i = 0;
-		foreach($export_csv as $key=>$value) {
-			$line .= $value;
-			if ($i < count($export_csv) - 1)
-				$line .= $field_separator;
-			$i++;
-		}
-		
-		$line .=  $line_terminator ;
-
-		fwrite($f , $line , strlen($line));
-	}
-
-	while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
-
-		if ( function_exists("process_cdr_line_for_export") )
-			process_cdr_line_for_export( $row );
-		$line = "";
-
-		$i = 0;
-		foreach ($export_csv as $key => $value) {
-
-			$line .= $row[$key];
-
-			if  ($i < count($export_csv) - 1 )
-
-			$line .= $field_separator ;
-			$i++;
-		}
-
-		$line .=  $line_terminator ;
-		fwrite($f , $line , strlen($line));
-	}
-	fclose($f);
-	$stm->closeCursor();
-
-	//	put to download
-
-
-	$f = fopen($outfile, "rb");
-	$content_len = (int) filesize($outfile);
-	$content_file = fread($f, $content_len);
-	fclose($f);
-
-	$date=date("Y-m-d");
-	$output_file = 'cdr-'.$date.'.csv';
-
-	@ob_end_clean();
-	@ini_set('zlib.output_compression', 'Off');
-	header('Pragma: public');
-
-	header('Last-Modified: '.gmdate('D, d M Y H:i:s') . ' GMT');
-	header('Cache-Control: no-store, no-cache, must-revalidate'); // HTTP/1.1
-	header('Cache-Control: pre-check=0, post-check=0, max-age=0'); // HTTP/1.1
-	header('Content-Transfer-Encoding: none');
-	header('Content-Type: application/octetstream; name="' . $output_file . '"'); //This should work for IE & Opera
-	header('Content-Type: application/octet-stream; name="' . $output_file . '"'); //This should work for the rest
-	header('Content-Disposition: inline; filename="' . $output_file . '"');
-	header("Content-length: $content_len");
-
-	echo $content_file;
-
-
-
-	if ( unlink ($outfile) === false )
-	die("cannot remove temp file ");
+// Tool settings support both a field => label map and a list of such maps.
+function cdr_columns($columns) {
+    if (!isset($columns[0])) return $columns;
+    $fields = [];
+    foreach ($columns as $item) {
+        foreach ($item as $key => $label) $fields[$key] = $label;
+    }
+    return $fields;
 }
 
-?>
+function cdr_filter_date($prefix) {
+    $year = $_POST[$prefix . '_year'] ?? 'none';
+    if ($year === 'none') return '';
+    $parts = [];
+    foreach (['year', 'month', 'day', 'hour', 'minute', 'second'] as $name) {
+        $value = $_POST[$prefix . '_' . $name] ?? '00';
+        if (!is_string($value) || !preg_match('/^[0-9]{1,4}$/D', $value)) {
+            http_response_code(400);
+            exit('Invalid date.');
+        }
+        $parts[] = (int)$value;
+    }
+    [$y, $m, $d, $h, $i, $s] = $parts;
+    if (!checkdate($m, $d, $y) || $h > 23 || $i > 59 || $s > 59) {
+        http_response_code(400);
+        exit('Invalid date.');
+    }
+    return sprintf('%04d-%02d-%02d %02d:%02d:%02d', ...$parts);
+}
+
+// Stream rows directly. Concurrent downloads never share a temporary file.
+function cdr_put_to_download($query, $params, $identifier) {
+    global $config, $link, $cdr_export_time_limit;
+    $fields = cdr_columns(get_settings_value('export_csv'));
+    $includeHeader = get_settings_value('cdr_set_field_names');
+    $custom = function_exists('process_cdr_line_for_export');
+    $select = $custom ? '*' : implode(', ', array_map($identifier, array_keys($fields)));
+    if ($config->db_driver === 'mysql')
+        $link->setAttribute(PDO::MYSQL_ATTR_USE_BUFFERED_QUERY, false);
+    if (isset($cdr_export_time_limit)) set_time_limit($cdr_export_time_limit);
+    $stm = $link->prepare('SELECT ' . $select . $query);
+    $stm->execute($params);
+
+    header('Cache-Control: no-store');
+    header('Content-Type: text/csv; charset=UTF-8');
+    header('Content-Disposition: attachment; filename="cdr-' . date('Y-m-d') . '.csv"');
+    $out = fopen('php://output', 'w');
+    if ($includeHeader == 1) fputcsv($out, array_values($fields), ',', '"', '');
+    while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
+        if ($custom) process_cdr_line_for_export($row);
+        $values = [];
+        foreach ($fields as $key => $label) $values[] = $row[$key] ?? '';
+        fputcsv($out, $values, ',', '"', '');
+    }
+    $stm->closeCursor();
+    fclose($out);
+}
