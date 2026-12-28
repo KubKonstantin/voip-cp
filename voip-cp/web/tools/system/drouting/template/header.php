@@ -37,6 +37,8 @@
 
 <head>
  <link href="../../../style_tools.css" type="text/css" rel="StyleSheet">
+ <link rel="stylesheet" href="../../../tool-table.css?v=1">
+ <script defer src="../../../tool-table.js?v=1"></script>
 </head>
 
 <body bgcolor="#e9ecef">
