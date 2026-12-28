@@ -69,7 +69,14 @@ RUN set -eu; \
     ln -sf /var/www/html/opensips-cp/config/db.inc.php "$next/config/db.inc.php"; \
     rm -rf /tmp/ocp-vendor; \
     for file in /var/www/html/opensips-cp/web/header.php "$next"/web/header.php "$next"/web/index.php "$next"/web/main.php "$next"/web/menu.php "$next"/web/product.php "$next"/config/products.inc.php; do php -l "$file"; done; \
-    php-fpm8.4 -t; nginx -t
+    php-fpm8.4 -t
+
+# Test on an unprivileged port, then restore both original listeners.
+RUN set -eu; \
+    site=/etc/nginx/sites-available/ocp.conf; \
+    sed -i.bak '/^[[:space:]]*listen /s/80 default_server/8080 default_server/' "$site"; \
+    nginx -t; \
+    mv "$site.bak" "$site"
 
 EXPOSE 80
 ENTRYPOINT ["/entrypoint.sh"]
