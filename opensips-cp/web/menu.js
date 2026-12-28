@@ -129,5 +129,5 @@ else if (document.getElementById)
 window.onload=onloadfunction
 
 if (persistmenu=="yes" && document.getElementById)
-window.onunload=savemenustate
+window.onpagehide=savemenustate
 
