@@ -34,13 +34,13 @@ else
 	$super_admin=true;
 ?>
 
-<html>
+<html lang="ru" data-product="<?=htmlspecialchars($product, ENT_QUOTES, 'UTF-8')?>">
 
 <head>
 	<meta charset="utf-8">
 	<base target="main_body">
 	<link href='style.css' type='text/css' rel='StyleSheet'>
-	<link href='products.css' rel='stylesheet'>
+	<link href='products.css?v=3' rel='stylesheet'>
 	<script type="text/javascript" src="menu.js"></script>
 </head>
 
