@@ -68,7 +68,7 @@ if (($cdr_field!="") && ($search_regexp!="")) {
 
   <td class="searchRecord">CDR field</td>
   <td class="searchRecord" > 
-  <select name="cdr_field" class="dataSelect" id="select_cdr_field" style="width:100px!important" onChange="changeState_cdr_field()">
+  <select name="cdr_field" class="dataSelect" id="select_cdr_field" onChange="changeState_cdr_field()">
 	<?php 
 	$has_selected = false;
 	foreach($show_field as $key => $value) {
@@ -82,7 +82,7 @@ if (($cdr_field!="") && ($search_regexp!="")) {
 	print("<option value='none' ".($has_selected?"":"selected")." >None</option>");
  	?>
   </select>
-  <input type="text" name="search_regexp" style="width:310px!important" id="search_regexp" value="<?=$search_regexp?>" <?=($has_selected?"":"disabled")?> maxlength="128" class="searchInput">
+  <input type="text" name="search_regexp" id="search_regexp" value="<?=$search_regexp?>" <?=($has_selected?"":"disabled")?> maxlength="128" class="searchInput">
   </td>
  </tr>
 
@@ -99,7 +99,7 @@ if (($cdr_field!="") && ($search_regexp!="")) {
 
 
  <tr height="10">
-  <td colspan="3" class="searchRecord border-bottom-devider" align="center">
+  <td colspan="2" class="searchRecord border-bottom-devider" align="center">
 	<input type="submit" name="search" value="Search" class="searchButton">&nbsp;&nbsp;&nbsp;
 	<input type="submit" name="show_all" value="Show All" class="searchButton">&nbsp;&nbsp;&nbsp;
 	<input type="submit" name="export" value="Export" class="searchButton" onclick="return validate_cdr_export()">
@@ -117,9 +117,18 @@ if ($stm === false) {
 $stm->execute( $sql_vals );
 $data_no = $stm->fetchColumn(0);
 
+?>
+<table class="ttable" width="95%" cellspacing="1" cellpadding="1" border="0">
+ <tr align="center">
+  <?php foreach ($show_field as $key => $value) { ?>
+   <th class="listTitle" data-field="<?=htmlspecialchars((string)$key, ENT_QUOTES, 'UTF-8')?>" align="center"><?=htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8')?></th>
+  <?php } ?>
+  <th class="listTitle" align="center">Details</th>
+ </tr>
+<?php
 if ($data_no==0) {
 
-	echo('<tr><td colspan="5" class="rowEven" align="center"><br>'.$no_result.'<br><br></td></tr>');
+	echo('<tr><td colspan="'.(count($show_field)+1).'" class="rowEven" align="center"><br>'.$no_result.'<br><br></td></tr>');
 
 	unset($_SESSION['cdrviewer_search_start']);
 	unset($_SESSION['cdrviewer_search_end']);
@@ -150,27 +159,6 @@ else
 	$stm->execute( $sql_vals );
 	$result = $stm->fetchAll(PDO::FETCH_ASSOC);
 
-	?>
-
-
-
-	<center>
-	<table class="ttable" width="95%" cellspacing="1" cellpadding="1" border="0" align="right">
-     <tr align="center">
-
- 	  <?php foreach ($show_field as $key => $value) {  ?>
-     
- 	  		
- 	  	<th class="listTitle" align="center"><?php echo $value?></th>
-
-
- 	  <?php } ?>
-     	   
- 	  	<th class="listTitle" align="center">Details</th>
-    </tr>
-	
-	<?php
-
 	$k = 0 ;
 	for($j=0;count($result)>$j;$j++)
 	{
@@ -200,7 +188,7 @@ else
 		}
 	   
 	   $this_cdr_id = $result[$j][get_settings_value('cdr_id_field_name')];
-	   $details_cdr='<a href="details.php?cdr_id='.($this_cdr_id).'" class="menuItem"> <img src="../../../images/share/details.png" border="0" onClick="window.open(\'details.php?cdr_id='.($this_cdr_id).'\',\'info\',\'scrollbars=1,width=550,height=300\');return false;"></td></a>&nbsp';	  
+	   $details_cdr='<a href="details.php?cdr_id='.($this_cdr_id).'" class="menuItem"> <img src="../../../images/share/details.png" border="0" onClick="window.open(\'details.php?cdr_id='.($this_cdr_id).'\',\'info\',\'scrollbars=1,width=550,height=300\');return false;"></a>';
 	   ?>
 	   <td class="<?=$row_style?>Img" align="center"><?php print $details_cdr?></td>
 
