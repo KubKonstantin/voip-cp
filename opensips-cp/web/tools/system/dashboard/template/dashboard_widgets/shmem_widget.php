@@ -12,7 +12,7 @@ class shmem_widget extends gauge_widget
         $this->color = 'rgb(198,226,213)';
 	$this->sizeX = 2;
 	$this->get_data();
-	if ($this->value == null || ($this->value/$this->total * 100) > $this->critical)
+	if (!is_numeric($this->value) || $this->total <= 0 || $this->value/$this->total * 100 > $this->critical)
 		$this->set_status(widget::STATUS_CRIT);
 	else if (($this->value/$this->total * 100) > $this->warning)
 		$this->set_status(widget::STATUS_WARN);
@@ -29,16 +29,21 @@ class shmem_widget extends gauge_widget
     }
 
     function get_data() {
+        // The constructor and refresh endpoint run in the same request.
+        if ($this->sample !== null) return $this->sample;
 	if ($this->widget_box != null) {
             require_once("../../../common/mi_comm.php");
             $shmem = mi_command("get_statistics", array("statistics" => array("shmem:")), $this->widget_box['mi_conn'], $errors);
-            $this->value = $shmem["shmem:real_used_size"];
-    	    $this->total = $shmem["shmem:total_size"];
-    	    $this->maximum = $shmem["shmem:max_used_size"];
+            $this->value = $shmem["shmem:real_used_size"] ?? null;
+    	    $this->total = $shmem["shmem:total_size"] ?? null;
+    	    $this->maximum = $shmem["shmem:max_used_size"] ?? null;
 	} else {
             $this->value = $this->total = $this->maximum = null;
 	}
-	return array($this->value, $this->total, $this->maximum);
+	if (!is_numeric($this->value) || $this->total <= 0) {
+            $GLOBALS['dashboard_mi_error'] ??= 'MI: нет данных статистики';
+        }
+        return $this->sample = array($this->value, $this->total, $this->maximum);
     }
 
     function display_chart($title, $value, $valueMax = 100, $maxEver = null) {

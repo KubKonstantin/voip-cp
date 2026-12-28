@@ -4,7 +4,7 @@ require_once(__DIR__."/../widget/widget.php");
 class pkg_widget extends widget
 {
   public $cdr_entries;
-  public $top_loaded_info;
+  public $top_loaded_info = [];
   public $top_fragmented_info;
   public $widget_box;
   public $warning;
@@ -78,10 +78,13 @@ class pkg_widget extends widget
       $this->set_status(widget::STATUS_CRIT);
       return;
     }
-    $top_fragmented = $this->get_top_fragmented($pkg);
-    $this->top_fragmented_info = $this->get_proc_infos($top_fragmented);
-    $top_loaded = $this->get_top_loaded($pkg);
-    $this->top_loaded_info = $this->get_proc_infos($top_loaded);
+    $procs = mi_command("ps", array(), $this->widget_box['mi_conn'], $errors);
+    if (!isset($procs['Processes'])) {
+      $this->set_status(widget::STATUS_CRIT);
+      return;
+    }
+    $this->top_fragmented_info = $this->get_proc_infos($this->get_top_fragmented($pkg), $procs);
+    $this->top_loaded_info = $this->get_proc_infos($this->get_top_loaded($pkg), $procs);
     $this->set_status(widget::STATUS_OK);
     foreach ($this->top_loaded_info as $key => $info) {
       if ($info['value'] > $this->critical) {
@@ -93,18 +96,16 @@ class pkg_widget extends widget
     }
   }
 
-  function get_proc_infos($top_procs) {
-    $procs = mi_command("ps", array(), $this->widget_box['mi_conn'], $errors);
+  function get_proc_infos($top_procs, $procs) {
     foreach($top_procs as $key => $top_proc) {
-      $found = false;
+      $top_procs[$key]['PID'] = '—';
+      $top_procs[$key]['desc'] = '';
       foreach($procs['Processes'] as $proc) {
         if ($proc['ID'] == $top_proc['id']) {
           $top_procs[$key]['PID'] = $proc['PID'];
           $top_procs[$key]['desc'] = $proc['Type'];
-          $found = true;
           break;
         }
-        if ($found) break;
       }
     }
     return $top_procs;

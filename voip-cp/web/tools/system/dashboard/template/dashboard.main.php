@@ -22,7 +22,7 @@
 ?>
 <head>
 <link href="../../../style_tools.css" type="text/css" rel="StyleSheet">
-    <link rel="stylesheet" type="text/css" href="css/widget.css">
+    <link rel="stylesheet" type="text/css" href="css/widget.css?v=2">
     <link rel="stylesheet" type="text/css" href="css/jquery.gridster.min.css">
     <script src="../../../common/vendor/jquery-3.7.1.min.js"></script>
     <script src="jquery.gridster.min.js" type="text/javascript" charset="utf-8"></script>
@@ -40,7 +40,7 @@
 </td>
  </tr>
 </table>
- <table style="position:relative;  bottom :50px; " id="panel_buttons">
+ <table id="panel_buttons" hidden>
      <tr><td>
  <form action="<?=$page_name?>?action=add_widget&panel_id=<?=$panel_id?>" method="post">
  <?php csrfguard_generate();
@@ -53,19 +53,36 @@
 
 </center>
 
-<div class="gridster"  >
+<div class="dashboard-frame">
+<div class="gridster">
     <ul>
     </ul>
 </div>
+</div>
 
 <script type="text/javascript" id="code">
-	document.getElementById('lockButton').style.display = 'block'; //button is initially hidden
-	// to avoid seeing image loading when it hasnt cached yet. should find workaround
+	document.body.classList.add('dashboard-page');
+    document.getElementById('lockButton').style.display = 'block';
 
-    var gridster;
-    var action = "<?=$action?>";
-    gridster = $(".gridster > ul").gridster({
-            widget_base_dimensions: [87, 40],
+    const frame = document.querySelector('.dashboard-frame');
+    <?php
+    $panelWidgets = $_SESSION['config']['panels'][$panel_id]['widgets'] ?? [];
+    $savedColumns = 4;
+    foreach ($panelWidgets as $item) {
+        $position = json_decode($item['positions'] ?? 'null', true);
+        $edge = (int)($position['col'] ?? 0) + max(1, (int)($position['size_x'] ?? 1)) - 1;
+        // Bound generated Gridster styles for malformed imported coordinates.
+        if ($edge <= 64) $savedColumns = max($savedColumns, $edge);
+    }
+    ?>
+    const columns = Math.max(<?=$savedColumns?>, Math.floor((frame.clientWidth - 40) / 138));
+    var gridster = $(".gridster > ul").gridster({
+            widget_base_dimensions: [126, 54],
+            widget_margins: [12, 12],
+            min_cols: columns,
+            max_cols: columns,
+            max_rows: <?=max(20, count($panelWidgets) * 5 + 5)?>,
+            show_element: function (element) { element.show(); },
             shift_widgets_up: false,
             shift_larger_widgets_down: false,
             collision: {
@@ -94,21 +111,18 @@
          
 </script>
 
-</body>
-
-
-
 <?php
 
 define('OCP_DASHBOARD_RENDER', true);
 if ($_SESSION['config']['panels'][$panel_id]['content'] != null) {
- foreach ($_SESSION['config']['panels'][$panel_id]['widgets'] as $widget)
+ foreach ($panelWidgets as $widget)
  { 	
     $widget_content = json_decode($widget['content'], true);
     $widget_id = $widget_content['widget_id'];
-    $widget_positions = json_decode($widget['positions'], true);
+    $widget_positions = json_decode($widget['positions'] ?? 'null', true);
     if (!class_exists($widget_content['widget_type']))
 	    continue;
+    unset($GLOBALS['dashboard_mi_error']);
     $widget_started = hrtime(true);
     $new_widget = new $widget_content['widget_type']($widget_content);
     $new_widget->set_id($widget_content['widget_id']);
@@ -118,40 +132,27 @@ if ($_SESSION['config']['panels'][$panel_id]['content'] != null) {
     if ($widget_ms >= 500) {
         error_log(sprintf('Dashboard slow widget=%s phase=render ms=%.0f', get_class($new_widget), $widget_ms));
     }
-	/*
-	widget_positions is fetched from db. The following lines ignore the db widget sizes,
-	to allow sizes to be modified in the widget class. Otherwise you can't tell if you
-	should use the class size or the db size. To re-enable widget manual resizing the
-	db sizes should be included in the widget constructor, and handled there. TODO
-	*/
-	$widget_positions['size_y'] = $new_widget->sizeY;
-	$widget_positions['size_x'] = $new_widget->sizeX;
-	
-     ?>
+?>
 <script>
-    var widget_info = <?php echo json_encode($widget_array); ?>;
-    var widget_type = <?php echo json_encode($widget_content['widget_type']);?>;
-    var widget_positions = <?php echo json_encode($widget_positions); ?>;
-    
-    var col, row;
-    var sizeX = Number(widget_info[1]);
-    var sizeY = Number(widget_info[2]);
-    if (widget_positions) {
-        col = widget_positions.col;
-        row = widget_positions.row;
-        sizeX= widget_positions.size_x;
-        sizeY = widget_positions.size_y;
-    } 
-    addWidget(gridster,widget_info[0], sizeX, sizeY, col, row);
-    move(widget_positions.id.concat("_old"), widget_positions.id);
+    {
+        const card = addWidget(gridster, <?=json_encode($widget_array[0], JSON_HEX_TAG)?>,
+            <?=max(1, (int)$new_widget->sizeX)?>, <?=max(1, (int)$new_widget->sizeY)?>,
+            <?=(int)($widget_positions['col'] ?? 0)?>, <?=(int)($widget_positions['row'] ?? 0)?>);
+        card.dataset.widget = <?=json_encode($widget_content['widget_type'], JSON_HEX_TAG)?>;
+        const error = <?=json_encode($GLOBALS['dashboard_mi_error'] ?? null, JSON_HEX_TAG)?>;
+        if (error) widgetError(card.id, error);
+    }
 </script>
      <?php 
  }
- ?> 
- <script>
-	lockPanel();
-</script>
- <?php
 }
+?>
+<script>
+    lockPanel();
+    new ResizeObserver(() => {
+        if (gridster.drag_api.disabled) fitDashboard();
+    }).observe(frame);
+</script>
+<?php
 } 
 ?>

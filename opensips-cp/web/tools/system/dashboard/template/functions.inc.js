@@ -1,15 +1,42 @@
 <script language="JavaScript">
 
-function addWidget(grid, content, sizeX, sizeY, col = null, row = null) {
-  var widgetElement = content;
-  var widget = [widgetElement, sizeX, sizeY, col, row];
-  gridster.add_widget.apply(gridster, widget);
+// Gridster owns the saved positions. Reflow only the view, never the saved grid.
+function addWidget(grid, content, sizeX, sizeY, col, row) {
+  const shape = {size_x: sizeX, size_y: sizeY};
+  if (!Number.isInteger(col) || !Number.isInteger(row) || col < 1 || row < 1 ||
+      !grid.can_move_to(shape, col, row)) {
+    // Invalid/overlapping positions and newly added widgets use the first free slot.
+    col = row = null;
+  }
+  const card = grid.add_widget(content, sizeX, sizeY, col, row)[0];
+  const source = document.getElementById(card.id + '_old');
+  if (source) {
+    card.append(...source.childNodes);
+    source.remove();
+  }
+  return card;
 }
-function move(oldID, newID) {
-  var newParent = document.getElementById(newID);
-  var oldParent = document.getElementById(oldID);
-  while (oldParent.childNodes.length > 0) {
-    newParent.appendChild(oldParent.childNodes[0]);
+
+function fitDashboard() {
+  const list = gridster.$el[0];
+  const cards = [...list.children].filter(card => card.classList.contains('gs-w'));
+  let columns = Math.max(2, Math.floor((list.clientWidth + 12) / 132));
+  const rightEdge = Math.max(1, ...cards.map(card => +card.dataset.col + +card.dataset.sizex - 1));
+  const wrap = rightEdge > columns;
+  // Remove only wholly empty grid rows while viewing. Editing keeps the original gaps.
+  const occupied = new Set();
+  for (const {dataset} of cards) {
+    for (let i = 0; i < +dataset.sizey; i++) occupied.add(+dataset.row + i);
+  }
+  const tracks = [...occupied].sort((a, b) => a - b);
+  if (wrap && cards.every(card => +card.dataset.sizex % 2 === 0)) columns -= columns % 2;
+  list.style.gridTemplateColumns = 'repeat(' + columns + ', minmax(0, 1fr))';
+  for (const card of cards) {
+    const {col, row, sizex, sizey} = card.dataset;
+    // In a narrow frame the browser places cards in their saved reading order.
+    card.style.order = (+row * gridster.cols + +col);
+    card.style.gridColumn = (wrap ? 'auto' : col) + ' / span ' + Math.min(+sizex, columns);
+    card.style.gridRow = (wrap ? 'auto' : tracks.indexOf(+row) + 1) + ' / span ' + sizey;
   }
 }
 
@@ -43,11 +70,13 @@ function getChartHtml() {
 function lockPanel() {
   if (gridster.drag_api.disabled) {
     const edit_btn = document.getElementById('panel_buttons');
-    edit_btn.style.opacity = "1";
+    edit_btn.hidden = false;
+    gridster.$wrapper.removeClass('view-mode');
     const btn = document.getElementById('lockButton');
     btn.style.content = "url('../../../images/dashboard/unlock.png')";
     //gridster.enable_resize();
     gridster.enable();
+    gridster.recalculate_faux_grid();
     const menus = document.getElementsByClassName('dashboard_menu');
     for(const menu of menus) { //display menu in editing mode
       menu.style.display = 'block';
@@ -67,7 +96,9 @@ function lockPanel() {
   }
   else {
     const edit_btn = document.getElementById('panel_buttons');
-    edit_btn.style.opacity = "0";
+    edit_btn.hidden = true;
+    gridster.$wrapper.addClass('view-mode');
+    fitDashboard();
     const btn = document.getElementById('lockButton');
     btn.style.content = "url('../../../images/dashboard/lock.png')";
     gridster.disable_resize();
@@ -121,18 +152,25 @@ function show_widget(widget_path){
 
 }
 
-function refresh_widget_status(status, widget_id) {
-  var status_indicator = document.getElementById(widget_id + "_status_indicator");
-  status_indicator.className = "status-indicator status" + status;
+function widgetError(id, reason) {
+  refresh_widget_status(3, id);
+  const card = document.getElementById(id);
+  const message = document.createElement('div');
+  message.className = 'widget-error';
+  message.textContent = reason;
+  card.querySelector('.widget_body').hidden = true;
+  card.append(message);
 }
 
-async function fetch_widget_data(widget_id) {
-	  let response = await fetch("dashboard.refresh.php?id="+widget_id);
-	  if (response.status === 200) {
-      let data = await response.text();
-      return data;
-	  }
-    return null;
+function refresh_widget_status(status, widget_id) {
+  const card = document.getElementById(widget_id);
+  const message = card?.querySelector('.widget-error');
+  if (message) {
+    message.remove();
+    card.querySelector('.widget_body').hidden = false;
+  }
+  var status_indicator = document.getElementById(widget_id + "_status_indicator");
+  status_indicator.className = "status-indicator status" + status;
 }
 
 async function fetch_widget_info(widget_type, cmd, params) {
@@ -147,36 +185,48 @@ async function fetch_widget_info(widget_type, cmd, params) {
   return null;
 }
 
-function refresh_widget_json(widget_id, func) {
-
-  fetch_widget_data(widget_id).then(data => {
-    var response = JSON.parse(data);
-    refresh_widget_status(response.status, widget_id);
-
-    const element = document.getElementById(widget_id).getElementsByClassName('widget_body')[0];
-
-    func(element, response.data);
+function refresh_widget_json(id, render) {
+  return refreshWidget(id, (element, text) => {
+    const response = JSON.parse(text);
+    if (!response || !('data' in response)) throw new Error('Invalid widget response');
+    render(element, response.data);
+    return response.status;
   });
 }
 
-// A timer tick must not stack another query on a widget still loading.
+function refresh_widget_html(id) {
+  return refreshWidget(id, (element, text) => {
+    if (!/^[0-3]\n/.test(text)) throw new Error('Invalid widget response');
+    element.innerHTML = text.slice(2);
+    return text[0];
+  });
+}
+
+// HTML counters and D3 gauges share one in-flight request per card.
 const loadingWidgets = new Set();
-async function refresh_widget_html(widget_id) {
-  const element = document.getElementById(widget_id)?.querySelector('.widget_body');
-  if (!element || loadingWidgets.has(widget_id)) return;
-  loadingWidgets.add(widget_id);
+async function refreshWidget(id, render) {
+  const element = document.getElementById(id)?.querySelector('.widget_body');
+  if (!element || loadingWidgets.has(id)) return;
+  loadingWidgets.add(id);
   element.setAttribute('aria-busy', 'true');
   try {
-    const data = await fetch_widget_data(widget_id);
-    if (!data || !/^[0-3]\n/.test(data)) throw new Error('Invalid widget response');
-    refresh_widget_status(data[0], widget_id);
-    element.innerHTML = data.slice(2);
+    const response = await fetch('dashboard.refresh.php?id=' + encodeURIComponent(id));
+    if (!response.ok) {
+      const method = response.headers.get('X-Dashboard-Method');
+      const prefix = method ? 'MI ' + method + ': ' : 'MI: ';
+      if (response.status === 504) return widgetError(id, prefix + 'превышено время ожидания');
+      if (response.headers.get('X-Dashboard-MI') === '-32601') {
+        return widgetError(id, prefix + 'метод недоступен (−32601)');
+      }
+      throw new Error('Widget request failed');
+    }
+    const status = render(element, await response.text());
+    refresh_widget_status(status, id);
   } catch {
-    refresh_widget_status(3, widget_id);
-    element.textContent = 'Не удалось обновить данные';
+    widgetError(id, 'Не удалось обновить данные');
   } finally {
     element.removeAttribute('aria-busy');
-    loadingWidgets.delete(widget_id);
+    loadingWidgets.delete(id);
   }
 }
 

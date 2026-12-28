@@ -8,6 +8,8 @@ class gauge_widget extends widget
 	public $widget_box;
 	public $warning;
 	public $critical;
+    public $value, $total, $maximum, $refresh;
+    protected $sample = null;
 
     function __construct($array) {
         parent::__construct($array['panel_id'], $array['widget_title'], 2, 3, $array['widget_title']);
@@ -37,7 +39,7 @@ class gauge_widget extends widget
 		$_SESSION['refreshInterval'] = $this->refresh;
 	else
 		$_SESSION['refreshInterval'] = null;
-	if ($value / $valueMax * 100 > $this->critical)
+	if (!is_numeric($value) || $valueMax <= 0 || $value / $valueMax * 100 > $this->critical)
 		$this->set_status(widget::STATUS_CRIT);
 	else if ($value / $valueMax * 100 > $this->warning)
 		$this->set_status(widget::STATUS_WARN);

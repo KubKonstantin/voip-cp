@@ -26,6 +26,10 @@ function nFormatter(num, digits) {
 
 function display_indicator(id, value, gaugeMaxValue, warning, critical, refreshInterval) {
 
+    if (!(gaugeMaxValue > 0)) {
+        gaugeMaxValue = 1;
+        value = 0;
+    }
     var percentValue = Math.min(value, gaugeMaxValue) / gaugeMaxValue;
     var needle;
     var repaint_indicator = (function () {
@@ -233,22 +237,13 @@ function display_indicator(id, value, gaugeMaxValue, warning, critical, refreshI
     });
     repaint_indicator();
 
-    async function fetchData(id) {
-	    let response = await fetch("dashboard.refresh.php?id="+id);
-	    if (response.status === 200) {
-		    let data = await response.json();
-		    return data;
-	    }
-    }
-
-    if (refreshInterval != null) {
-	    window.setInterval(function(needle) {
-	  	fetchData(id).then(data=>{
-            if (!data || !Array.isArray(data.data)) return;
-			refresh_widget_status(data.status, id);
-			needle.update(data.data[0], data.data[1]);
-	    	}).catch(error => console.error("Gauge refresh failed", error));
-	    }, refreshInterval, needle);
+    if (Number(refreshInterval) > 0) {
+        window.setInterval(() => refresh_widget_json(id, (_, values) => {
+            if (!Array.isArray(values) || values[0] == null || !(values[1] > 0)) {
+                throw new Error('No gauge data');
+            }
+            needle.update(...values);
+        }), refreshInterval);
     }
 }
 </script>	

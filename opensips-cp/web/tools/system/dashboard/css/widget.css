@@ -130,3 +130,91 @@ body {
   margin-bottom: 20px;
   cursor: move;
 }
+
+/* The read-only layout reflows independently of Gridster's drag coordinates. */
+body#admin_config.dashboard-page > center > table,
+body#admin_config.dashboard-page > center > table table { width: 100%; }
+.dashboard-page .menuItems { padding: 10px 0; }
+.dashboard-page #lockButton {
+    float: left;
+    position: static !important;
+    margin-right: 12px;
+}
+.dashboard-page #panel_buttons { max-width: 600px; margin: 0 auto; }
+.dashboard-page #panel_buttons form { margin: 0; }
+.dashboard-page #panel_buttons input { max-width: 100%; white-space: normal; }
+.dashboard-page #panel_buttons[hidden] { display: none; }
+.dashboard-frame { overflow: auto; padding: 8px 14px 22px; }
+.dashboard-frame .gridster > ul { margin: 0; padding: 0; transition: none; }
+.dashboard-frame .gridster.view-mode > ul {
+    display: grid;
+    grid-auto-rows: minmax(54px, auto);
+    gap: 12px;
+    width: 100% !important;
+    height: auto !important;
+}
+.dashboard-frame .gridster.view-mode .gs-w {
+    position: relative !important;
+    inset: auto !important;
+    width: auto !important;
+    height: auto !important;
+    min-width: 0;
+    cursor: default;
+    transition: none;
+}
+.dashboard-frame .gridster .gs-w { box-sizing: border-box; }
+.dashboard-frame .gs-w:has(.status-indicator:hover) { z-index: 5; }
+.dashboard-frame .gs-w > .widget_title_bar {
+    height: 28px !important;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 25px;
+    font-size: 14px;
+}
+.dashboard-frame .widget_title_bar > span:first-child {
+    top: auto !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.dashboard-frame .widget_title_bar .status-indicator { top: 8px; right: 8px; }
+.dashboard-frame .gs-w > hr { display: none; }
+.dashboard-frame .gs-w > .widget_body {
+    position: absolute;
+    inset: 30px 0 0;
+    overflow: auto;
+    align-content: safe center;
+    font-size: 14px;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+.dashboard-frame .widget_body > table {
+    margin: 6px auto !important;
+    max-width: 100%;
+}
+.dashboard-frame [data-widget="cdr_widget"] .menuItem { color: #295879; }
+.dashboard-frame .widget_body svg { max-width: 100%; }
+.dashboard-frame [data-widget="registered_users_widget"] svg,
+.dashboard-frame [data-widget="registered_users_widget"] svg g > text:first-of-type { transform: none; }
+.dashboard-frame .chart-gauge svg { width: min(220px, 100%); }
+.dashboard-frame .gridster li .dashboard_menu {
+    top: 2px !important;
+    left: 3px !important;
+    right: auto !important;
+    margin: 0;
+    padding: 0;
+    z-index: 2;
+    box-shadow: none !important;
+    background: transparent !important;
+}
+.dashboard-frame .dashboard_menu a { width: 23px; height: 23px; }
+.dashboard-frame .widget-error {
+    position: absolute;
+    inset: 30px 6px 4px;
+    display: grid;
+    place-content: center;
+    color: #962437;
+    font: 600 13px/1.5 system-ui, sans-serif;
+    overflow-wrap: anywhere;
+}

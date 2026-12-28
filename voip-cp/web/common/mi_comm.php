@@ -47,7 +47,7 @@ function mi_add_error(&$errors, $text)
 	$errors[] = $text;
 }
 
-function write2json($command, $params_array, $json_url, &$errors){
+function write2json($command, $params_array, $json_url, &$errors, &$curlCode = null){
 	global $config;
 
 	$args = array( "jsonrpc" => "2.0", "id"=> 1 );
@@ -79,12 +79,9 @@ function write2json($command, $params_array, $json_url, &$errors){
 	curl_setopt($ch, CURLOPT_CUSTOMREQUEST, "POST");
 	curl_setopt($ch, CURLOPT_RETURNTRANSFER, TRUE);
 	curl_setopt($ch, CURLOPT_HEADER, FALSE);
-	// bound the call: a hanging MI endpoint (stalled OpenSIPS, black-holed
-	// TCP connection) would otherwise keep this PHP worker busy forever
-	// Limit only the read-only status requests made by dashboard widgets.
-    $dashboard = defined('OCP_DASHBOARD_RENDER') || defined('OCP_DASHBOARD_REFRESH');
-    curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, $dashboard ? 1 : 3);
-    curl_setopt($ch, CURLOPT_TIMEOUT, $dashboard ? 2 : 10);
+    // Use the same connection and total limits for MI as the other tools.
+    curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 3);
+    curl_setopt($ch, CURLOPT_TIMEOUT, 10);
 	curl_setopt($ch, CURLOPT_HTTPHEADER, array(
 		'Content-Type: application/json',                                                                                
 		'Content-Length: ' . strlen($data_string))                                                                       
@@ -92,7 +89,8 @@ function write2json($command, $params_array, $json_url, &$errors){
 	$response = curl_exec($ch);
 
 	if($response === false){
-		mi_add_error($errors, curl_error($ch));
+		$curlCode = curl_errno($ch);
+        mi_add_error($errors, curl_error($ch));
 		return NULL;
 	}
 
@@ -155,21 +153,49 @@ function mi_command($command, $params_array, $mi_url, &$errors, $suppress_error=
 		return;
 	}
 
-    $started = hrtime(true);
-	$output = write2json( trim($command), $params_array, substr($mi_url,5)/*URL*/, $errors);
+    $dashboard = defined('OCP_DASHBOARD_RENDER') || defined('OCP_DASHBOARD_REFRESH');
+    if ($dashboard) {
+        // A widget can reuse the same error variable across several commands.
+        $errors = [];
+        $method = preg_replace('/[^a-zA-Z0-9_.-]/', '', substr($command, 0, 64));
+        // Only skip repeated transport timeouts on the same endpoint in this request.
+        static $timedOut = [];
+        if (isset($timedOut[$mi_url])) {
+            mi_add_error($errors, 'MI endpoint timed out earlier in this request');
+            $GLOBALS['dashboard_mi_error'] = 'MI: узел не ответил вовремя';
+            return null;
+        }
+    }
 
-    if (defined('OCP_DASHBOARD_RENDER') || defined('OCP_DASHBOARD_REFRESH')) {
+    $started = hrtime(true);
+    $curlCode = 0;
+    $output = write2json(trim($command), $params_array, substr($mi_url, 5), $errors, $curlCode);
+    if ($dashboard) {
         $ms = (hrtime(true) - $started) / 1e6;
+        $code = isset($errors['code']) ? (int)$errors['code'] : null;
         if ($ms >= 500 || !empty($errors)) {
-            $method = preg_replace('/[^a-zA-Z0-9_.-]/', '', substr($command, 0, 64));
-            error_log(sprintf('Dashboard MI method=%s ms=%.0f code=%s', $method, $ms,
-                isset($errors['code']) ? (int)$errors['code'] : (empty($errors) ? 'ok' : 'error')));
+            error_log(sprintf('Dashboard MI method=%s ms=%.0f code=%s curl_errno=%d phase=%s',
+                $method, $ms, $code ?? (empty($errors) ? 'ok' : 'error'), $curlCode,
+                defined('OCP_DASHBOARD_REFRESH') ? 'refresh' : 'render'));
         }
-        // Do not prepend MI error markup to a status line or JSON response.
-        if (defined('OCP_DASHBOARD_REFRESH') && !empty($errors)) {
-            http_response_code(502);
-            return $output;
+        if (!empty($errors)) {
+            if ($curlCode === 28) {
+                $timedOut[$mi_url] = true;
+                $reason = 'превышено время ожидания';
+            } elseif ($code === -32601) {
+                $reason = 'метод недоступен (−32601)';
+            } else {
+                $reason = 'ошибка запроса';
+            }
+            $GLOBALS['dashboard_mi_error'] ??= "MI $method: $reason";
+            if (defined('OCP_DASHBOARD_REFRESH')) {
+                header('X-Dashboard-Method: '.$method);
+                if ($code !== null) header('X-Dashboard-MI: '.$code);
+                http_response_code($curlCode === 28 ? 504 : 502);
+            }
         }
+        // Never inject JSON-RPC errors into the panel or widget response.
+        return $output;
     }
 
 	/* print here only the errors from MI level (bad param, no cmd, etc), but not errors from cmd level */

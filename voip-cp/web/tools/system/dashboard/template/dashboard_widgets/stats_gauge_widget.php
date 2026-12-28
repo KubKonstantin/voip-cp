@@ -20,7 +20,7 @@ class stats_gauge_widget extends gauge_widget
 		$this->total = $array['widget_max'];
 	}
 	$this->get_data();
-	if (($this->value == null && $this->value != 0) || ($this->value/$this->total * 100) > $this->critical)
+	if (!is_numeric($this->value) || $this->total <= 0 || $this->value/$this->total * 100 > $this->critical)
 		$this->set_status(widget::STATUS_CRIT);
 	else if (($this->value/$this->total * 100) > $this->warning)
 		$this->set_status(widget::STATUS_WARN);
@@ -29,19 +29,24 @@ class stats_gauge_widget extends gauge_widget
     }
 
     function get_data() {
+        // The constructor and refresh endpoint run in the same request.
+        if ($this->sample !== null) return $this->sample;
 	if ($this->widget_box != null) {
 	    $stats = array(explode(":", $this->stat_val)[1]);
 	    if ($this->stat_max != null)
 	        $stats[] = explode(":", $this->stat_max)[1];
             require_once("../../../common/mi_comm.php");
             $stats = mi_command("get_statistics", array("statistics" => $stats), $this->widget_box['mi_conn'], $errors);
-	    $this->value = $stats[$this->stat_val];
+	    $this->value = $stats[$this->stat_val] ?? null;
 	    if ($this->stat_max != null)
-	    	$this->total = $stats[$this->stat_max];
+	    	$this->total = $stats[$this->stat_max] ?? null;
 	} else {
             $this->value = $this->total = null;
 	}
-	return array($this->value, $this->total);
+	if (!is_numeric($this->value) || $this->total <= 0) {
+            $GLOBALS['dashboard_mi_error'] ??= 'MI: нет данных статистики';
+        }
+        return $this->sample = array($this->value, $this->total);
     }
 
 	public static function get_name() {
