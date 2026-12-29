@@ -23,10 +23,6 @@ grep -Eiq '^location: /cp/index.php[[:space:]]*$' "$tmp/headers"
 check '/cp-next/main.php?product=asterisk' 302
 grep -Eiq '^location: /cp/index.php\?err=1[[:space:]]*$' "$tmp/headers"
 check /cp-next/products.css 200
-check /cp-next/asterisk.css 200
-check /cp-next/asterisk.js 200
-check /cp-next/asterisk.php 401
-check /cp-next/integrations/asterisk/realtime.php 404
 check /cp-next/common/vendor/jquery-3.7.1.min.js 200
 check /cp-next/common/vendor/d3-7.9.0.min.js 200
 check /cp-next/config/db.inc.php 404

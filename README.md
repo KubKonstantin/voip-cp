@@ -3,12 +3,11 @@
 Two releases of an OpenSIPS-based control panel in one nginx/PHP 8.4 container:
 
 - `/cp/`: legacy OpenSIPS Control Panel 9.3.6.
-- `/cp-next/`: extensible VoIP Control Panel with the same OpenSIPS tools,
-  a read-only [Asterisk PJSIP Realtime view](voip-cp/integrations/asterisk/README.md)
-  and placeholder sections for FreeSWITCH and queue services.
+- `/cp-next/`: extensible VoIP Control Panel with the same OpenSIPS tools and
+  placeholder sections for Asterisk, FreeSWITCH and queue services.
 
-Both editions use the same session and configured OpenSIPS database. The optional
-Asterisk adapter uses its own database credentials and login allowlist. No deployment-specific
+Both editions use the same session and configured OpenSIPS database. New
+product adapters are not connected to any servers yet. No deployment-specific
 credentials, hosts or identity-provider identifiers are bundled.
 
 ## Build

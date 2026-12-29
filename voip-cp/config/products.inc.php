@@ -3,7 +3,11 @@
 // This registry grants no permissions and contains no credentials.
 $voip_products = [
     'opensips' => ['name' => 'OpenSIPS'],
-    'asterisk' => ['name' => 'Asterisk'],
+    'asterisk' => [
+        'name' => 'Asterisk',
+        'description' => 'Управление узлами Asterisk.',
+        'planned' => ['Состояние узлов', 'PJSIP и активные каналы', 'Маршрутизация и очереди'],
+    ],
     'freeswitch' => [
         'name' => 'FreeSWITCH',
         'description' => 'Управление узлами FreeSWITCH.',

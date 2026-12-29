@@ -2,10 +2,6 @@
 require("../config/session.inc.php");
 require_once("../config/products.inc.php");
 $product = voip_product_id();
-if ($product === 'asterisk') {
-    header('Location: /cp-next/main.php?product=asterisk');
-    exit;
-}
 if ($product === 'opensips') {
     header('Location: /cp-next/blank.php');
     exit;
