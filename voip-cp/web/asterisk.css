@@ -1,0 +1,106 @@
+#sidebar .ast-link[aria-current] {background:#332c30;color:#ffbd80}
+#sidebar .ast-link[aria-current] .icon {color:var(--accent)}
+.ast {font-variant-numeric:tabular-nums;--danger:#b32a28}
+.ast-head,.ast-actions,.ast-tools,.ast footer,.ast button,.ast-source,.ast-row-actions,.ast-help summary,.ast dialog header,.ast-password {
+  display:flex;align-items:center;gap:10px
+}
+.ast-head {justify-content:space-between;margin:32px 0 24px;flex-wrap:wrap;gap:18px}
+.ast h1 {font-size:29px;font-weight:700;letter-spacing:-.9px;line-height:1.2}
+.ast-head p {color:var(--muted);margin-top:7px}
+.ast button {color:#36445e;background:white;justify-content:center;min-height:38px;border:1px solid #d5ddea;border-radius:9px;padding:0 14px;font-size:13px;font-weight:600;white-space:nowrap;gap:7px}
+.ast button:enabled:hover {color:var(--accent-ink);border-color:#ffb36b;background:#fff7ef}
+.ast button:disabled {opacity:.48;cursor:default}
+.ast .primary {background:var(--accent);border-color:var(--accent);color:var(--on-accent);padding:0 18px}
+.ast .primary:enabled:hover {background:#ff9c4b;border-color:#ff9c4b;color:#321603}
+.ast .danger,.ast .danger:enabled:hover {color:white;background:var(--danger);border-color:var(--danger)}
+.ast button .icon {height:17px;width:17px}
+#ast-list,.ast-help,.ast-note {border-radius:15px;background:white;border:1px solid var(--line);box-shadow:0 3px 12px #25325805;overflow:hidden}
+.ast-note {padding:20px;margin-bottom:16px;border-left:4px solid var(--accent)}
+.ast-note h2 {margin:0 0 8px}
+.ast-tools {padding:17px 20px}
+.ast-tools .search {flex:1;max-width:415px;width:auto;min-width:0;margin-right:auto}
+.ast-tools input {background:none;border:0;outline:0;min-width:0;width:100%}
+.ast-source {gap:6px;color:var(--muted);font:12px ui-monospace,monospace}
+.ast-source svg {width:15px}
+#ast-reload,#ast-close,#ast-next,#ast-prev {padding:0;width:38px}
+#ast-status,#ast-error,.ast-guide {font-size:13px;padding:12px 15px;border-radius:9px}
+#ast-status {background:#e5f7f0;color:#11604a;margin:0 20px 15px}
+.ast table {width:100%;border-collapse:collapse;font-size:13px;text-align:left}
+.ast th,.ast td {padding:13px 15px;overflow-wrap:anywhere;max-width:240px;border-bottom:1px solid #e8ecf3}
+.ast th {padding-block:11px;background:#f6f8fc;font-size:12px;color:#51627d;font-weight:600;border-top:1px solid #e8ecf3}
+.ast td:first-child,.ast th:first-child {padding-left:20px}
+.ast td:last-child,.ast th:last-child {width:1%;padding-right:20px;text-align:right}
+.ast tbody tr:hover {background:#fffaf6}
+.ast .ast-id {display:block;white-space:normal;overflow-wrap:anywhere;border:0;padding:0;text-align:left;font-size:14px;color:#233554;background:none;min-height:30px}
+.ast-id small {display:block;color:var(--muted);font-weight:400;font-size:12px;margin-top:3px}
+.ast-chip,.ast-codec {display:inline-block;padding:3px 7px;font-size:12px;border-radius:6px;background:#edf2fc;color:#375787;font-weight:550;margin:2px 3px 2px 0}
+.ast-chip:hover {background:var(--accent-soft);color:var(--accent-ink)}
+.ast-codec {background:#f1f3f7;color:#4f5f76;font-family:ui-monospace,monospace}
+.ast-row-actions {justify-content:flex-end;gap:3px}
+.ast-row-actions button {color:var(--accent-ink);min-height:32px;border-color:transparent;padding:0 8px;background:none}
+.ast-row-actions .ast-trash {color:#7b899e}
+.ast-row-actions .ast-trash:hover {color:var(--danger);border-color:#feb8b2;background:#fff6f5}
+.ast-state {display:inline-flex;align-items:center;gap:6px;color:#52637c;font-size:12px;white-space:nowrap}
+.ast-state:before {content:"";width:7px;height:7px;border-radius:50%;background:#a2aec3}
+.ast-state.ast-valid {color:#116e55}
+.ast-state.ast-valid:before {background:#149976}
+.ast-state.ast-fixed {color:#355fa7}
+.ast-state.ast-fixed:before {background:#5274cd}
+.ast-state.ast-expired {color:var(--danger)}
+.ast-state.ast-expired:before {background:#d64d42}
+.ast-ok {color:#157258}
+.ast-expired {color:var(--danger)}
+#ast-empty {padding:45px 22px;text-align:center;color:var(--muted);border-bottom:1px solid var(--line)}
+.ast footer {padding:12px 20px;color:var(--muted);font-size:12px;gap:7px}
+#ast-count {margin-right:auto;font-size:13px}
+#ast-time {margin-right:10px}
+#ast-prev svg {transform:rotate(180deg)}
+.ast-help {margin:18px 0}
+.ast-help summary {padding:16px 20px;font-weight:600}
+.ast-help summary .icon:last-child {margin-left:auto}
+.ast-help p {padding:0 20px 14px;max-width:920px;color:#52637c;font-size:13px;line-height:1.6}
+.ast dialog {border:0;border-radius:18px;width:min(710px,95vw);max-width:95vw;max-height:93dvh;padding:0;color:var(--ink);box-shadow:0 16px 100px #0f182d44}
+.ast dialog::backdrop {background:#101b32a3;backdrop-filter:blur(2px)}
+.ast form {max-height:92dvh;display:flex;flex-direction:column}
+.ast dialog header {justify-content:space-between;padding:20px 24px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.ast dialog h2 {margin:3px 0 0;font-size:22px}
+.ast dialog small {font-size:12px;color:var(--muted)}
+.ast dialog header small {color:var(--accent-ink);font-weight:600}
+#ast-body {padding:22px 24px;overflow:auto;overscroll-behavior:contain}
+.ast dialog footer {justify-content:flex-end;border-top:1px solid var(--line);padding:16px 24px;gap:10px}
+.ast-grid,.ast dl {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 24px}
+.ast dl {grid-template-columns:minmax(110px,1fr) 2fr;margin:0;gap:12px}
+.ast dt {color:var(--muted)}
+.ast dd {margin:0;overflow-wrap:anywhere}
+.ast dialog label {display:block;font-size:13px;font-weight:600}
+.ast dialog input,.ast dialog select {margin:6px 0 0;padding:9px 11px;border:1px solid #cdd7e6;background:white;width:100%;max-width:none;min-width:0;border-radius:8px;font-size:14px;color:var(--ink);height:40px}
+.ast dialog input:disabled {background:var(--page);color:var(--muted)}
+.ast-field small {display:block;margin-top:5px}
+.ast-guide {background:#fff3e7;margin-bottom:20px;color:#8a410a;line-height:1.5}
+.ast-password {position:relative}
+.ast-password input {padding-right:88px}
+.ast-password button {position:absolute;right:3px;bottom:2px;min-height:36px;border:0;padding:0 8px;color:var(--accent-ink);font-size:12px}
+#ast-error {background:#fff1f0;color:var(--danger);margin:0 24px 12px;overflow-wrap:anywhere}
+#ast-body>label {margin-top:18px}
+@media(min-width:861px) and (max-width:1100px){
+  .ast th,.ast td {padding:10px 6px}
+}
+@media(max-width:760px){
+  .ast-head {margin:20px 0}
+  .ast h1 {font-size:25px}
+  .ast-actions {flex-wrap:wrap;gap:6px}
+  .ast-actions button {font-size:12px;padding:0 9px}
+  .ast-tools {padding:12px}
+  .ast-source,#ast-time,.ast thead {display:none}
+  .ast table,.ast tbody {display:block}
+  .ast tr {display:grid;padding:12px 16px;gap:9px;border-top:1px solid var(--line)}
+  .ast tr td,.ast tr td:first-child,.ast tr td:last-child {display:flex;align-items:center;justify-content:flex-end;padding:0;max-width:100%;width:100%;border:0;text-align:right;gap:5px;flex-wrap:wrap;min-width:0}
+  .ast td:before {content:attr(data-label);margin-right:auto;color:var(--muted);font-size:12px}
+  .ast .ast-id {text-align:right}
+  .ast td:last-child {border-top:1px dashed var(--line);padding-top:7px}
+  .ast footer {border-top:1px solid var(--line);padding:10px 14px}
+  .ast-grid {grid-template-columns:minmax(0,1fr);gap:14px}
+  .ast dialog header,.ast dialog footer,#ast-body {padding:14px 16px}
+  .ast dialog h2 {font-size:18px}
+  .ast dialog input,.ast dialog select {font-size:16px}
+}

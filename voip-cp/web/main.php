@@ -66,6 +66,15 @@ if ($current !== '') {
 $availableGroups = array_intersect_key($groups, array_flip(array_column($tools, 'group')));
 $productName = $voip_products[$product]['name'];
 $section = $current ? $tools[$current]['name'] : 'Обзор';
+if ($product === 'asterisk') {
+    require_once __DIR__ . '/../integrations/asterisk/schema.php';
+    $astSections = Voip\Asterisk\SECTIONS;
+    $astPage = $_GET['section'] ?? '';
+    if (!is_string($astPage) || !isset($astSections[$astPage])) $astPage = 'endpoints';
+    $section = $astSections[$astPage][0];
+    $astRole = Voip\Asterisk\role($account);
+    if ($astRole === 'edit') $_SESSION['ast_csrf'] ??= bin2hex(random_bytes(32));
+}
 $labels = [
     'dashboard' => 'Панель мониторинга', 'cdrviewer' => 'Журнал вызовов', 'dialog' => 'Активные диалоги',
     'siptrace' => 'Трассировка SIP', 'drouting' => 'Маршрутизация', 'dispatcher' => 'Распределение запросов',
@@ -130,6 +139,10 @@ function toolIcon(string $id, string $group): string {
   <title><?=esc($section)?> · <?=esc($productName)?> · VoIP CP</title>
   <link rel="stylesheet" href="products.css?v=3">
   <script defer src="panel.js?v=2"></script>
+  <?php if ($product === 'asterisk'): ?>
+  <link rel="stylesheet" href="asterisk.css?v=2">
+  <script defer src="asterisk.js?v=2"></script>
+  <?php endif; ?>
 </head>
 <body data-profile="<?=hash('sha256', $account)?>">
 <div class="layout">
@@ -146,7 +159,16 @@ function toolIcon(string $id, string $group): string {
           </a>
         <?php endforeach; ?>
       </nav>
-      <?php if ($product === 'opensips'): ?>
+      <?php if ($product === 'asterisk'): ?>
+      <nav aria-label="Управление Asterisk">
+        <h2>Asterisk · PJSIP</h2>
+        <?php foreach ($astSections as $key => [$name, $glyph]): ?>
+          <a class="navline ast-link" href="main.php?product=asterisk&amp;section=<?=esc($key)?>" <?=$astPage === $key ? 'aria-current="page"' : ''?>>
+            <?=icon($glyph)?><?=esc($name)?>
+          </a>
+        <?php endforeach; ?>
+      </nav>
+      <?php elseif ($product === 'opensips'): ?>
       <nav aria-label="Разделы OpenSIPS">
         <h2>OpenSIPS</h2>
         <a href="main.php" class="navline" <?=$current === '' ? 'aria-current="page"' : ''?>><?=icon('overview')?>Обзор</a>
@@ -185,6 +207,8 @@ function toolIcon(string $id, string $group): string {
         <button id="expand" class="plain" aria-label="Развернуть инструмент" title="Развернуть инструмент" aria-pressed="false"><?=icon('expand')?></button></div>
         <iframe title="<?=esc($section)?>" name="main_body" src="<?=esc($tools[$current]['path'])?>"></iframe>
       </main>
+    <?php elseif ($product === 'asterisk'): ?>
+      <?php require __DIR__ . '/../integrations/asterisk/view.php'; ?>
     <?php else: ?>
       <main class="scroll"><div class="content">
         <section class="hero">
